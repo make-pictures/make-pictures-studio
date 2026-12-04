@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  NB21_INLINE_REF_LIMIT_BYTES,
   sanitizeSecretText,
   ensureNaturalFrameBinding,
   generateMockPng,
@@ -384,6 +385,118 @@ test('generateVideoOmni validates limits/tags and runs mock & Files+Interactions
     assert.equal(apiRes.width, 1280);
     assert.equal(apiRes.height, 720);
     assert.equal(readInteractionId(apiOut), 'inter_omni_999');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('generateKeyframeNB21 switches from inline base64 to Files URI above 12 MB threshold', async () => {
+  assert.equal(NB21_INLINE_REF_LIMIT_BYTES, 12 * 1024 * 1024);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-nb21-files-'));
+  try {
+    const refA = path.join(dir, 'refA.png');
+    const refB = path.join(dir, 'refB.png');
+    generateMockPng(refA, 'REF_A', '16:9');
+    generateMockPng(refB, 'REF_B', '16:9');
+
+    const totalSize = fs.statSync(refA).size + fs.statSync(refB).size;
+    const outPngBytes = fs.readFileSync(refA);
+
+    let uploadCalls = 0;
+    let capturedBody: Record<string, unknown> | undefined;
+    const mockFetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+
+      if (url.includes('/upload/v1beta/files') && method === 'POST') {
+        uploadCalls += 1;
+        return new Response(
+          JSON.stringify({
+            file: {
+              name: `files/nb21_ref_${uploadCalls}`,
+              uri: `https://generativelanguage.googleapis.com/v1beta/files/nb21_ref_${uploadCalls}`,
+              mimeType: 'image/png',
+              state: 'ACTIVE',
+            },
+          }),
+          { status: 200 }
+        );
+      }
+
+      if (url.includes('/v1beta/interactions?') && method === 'POST') {
+        capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            id: 'inter_nb21_files_01',
+            status: 'completed',
+            outputs: [
+              {
+                type: 'image',
+                mime_type: 'image/png',
+                data: outPngBytes.toString('base64'),
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+
+      return new Response(`Unexpected ${method} ${url}`, { status: 404 });
+    };
+
+    const outPath = path.join(dir, 'keyframe-files.png');
+    const result = await generateKeyframeNB21({
+      apiKey: 'AIzaSyFakeKeyForNb21Files12345678901',
+      prompt: 'Studio desk with two reference frames',
+      outPath,
+      refs: [refA, refB],
+      inlineRefLimitBytes: totalSize - 1,
+      fetchImpl: mockFetch,
+    });
+
+    assert.equal(uploadCalls, 2);
+    const inputParts = capturedBody?.input as Array<{
+      type: string;
+      uri?: string;
+      data?: string;
+      mime_type?: string;
+    }>;
+    assert.equal(inputParts.length, 3);
+    assert.equal(
+      inputParts[1].uri,
+      'https://generativelanguage.googleapis.com/v1beta/files/nb21_ref_1'
+    );
+    assert.equal(inputParts[1].data, undefined);
+    assert.equal(
+      inputParts[2].uri,
+      'https://generativelanguage.googleapis.com/v1beta/files/nb21_ref_2'
+    );
+    assert.equal(inputParts[2].data, undefined);
+    assert.equal(result.interactionId, 'inter_nb21_files_01');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('writeMetaFile recursively sanitizes secrets inside .meta.json payloads', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-meta-redact-'));
+  try {
+    const outPath = path.join(dir, 'frame.png');
+    await generateKeyframeNB21({
+      apiKey: 'my-meta-secret-key',
+      prompt: 'Desk close-up',
+      outPath,
+      refs: ['/tmp/ref?key=leak123&name=AIzaSyDummyKey12345678901234567890'],
+      previousInteractionId: 'prev-my-meta-secret-key',
+      mock: true,
+    });
+
+    const rawMeta = fs.readFileSync(getMetaPath(outPath), 'utf8');
+    assert.ok(!rawMeta.includes('my-meta-secret-key'));
+    assert.ok(!rawMeta.includes('leak123'));
+    assert.ok(!rawMeta.includes('AIzaSyDummyKey12345678901234567890'));
+    assert.ok(rawMeta.includes('[REDACTED_KEY]'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

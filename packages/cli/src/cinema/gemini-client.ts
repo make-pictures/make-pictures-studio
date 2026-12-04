@@ -14,6 +14,7 @@ import { getMetaPath, sha256File } from './cache';
 import { NO_RASTER_TEXT_GUARD_CLAUSE } from '../commands/generate-image';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com';
+export const NB21_INLINE_REF_LIMIT_BYTES = 12 * 1024 * 1024;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const ACTIVE_INTERACTION_STATUSES = new Set([
   'in_progress',
@@ -41,6 +42,7 @@ export interface GenerateKeyframeOptions {
   refs?: string[];
   previousInteractionId?: string;
   thinkingLevel?: 'minimal' | 'low' | 'medium' | 'high';
+  inlineRefLimitBytes?: number;
   pollIntervalMs?: number;
   timeoutSec?: number;
   mock?: boolean;
@@ -328,13 +330,39 @@ function probeMediaInfo(filePath: string): ProbedMediaInfo {
   };
 }
 
+function sanitizeMetaValue(value: unknown, apiKey?: string): unknown {
+  if (typeof value === 'string') {
+    return sanitizeSecretText(value, apiKey);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeMetaValue(item, apiKey));
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(
+      value as Record<string, unknown>
+    )) {
+      if (entry === undefined) continue;
+      out[key] = sanitizeMetaValue(entry, apiKey);
+    }
+    return out;
+  }
+  return value;
+}
+
 function writeMetaFile(
   artifactPath: string,
-  payload: Record<string, unknown>
+  payload: Record<string, unknown>,
+  apiKey?: string
 ): string {
   const metaPath = getMetaPath(artifactPath);
+  const sanitizedPayload = sanitizeMetaValue(payload, apiKey);
   fs.mkdirSync(path.dirname(metaPath), { recursive: true });
-  fs.writeFileSync(metaPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  fs.writeFileSync(
+    metaPath,
+    `${JSON.stringify(sanitizedPayload, null, 2)}\n`,
+    'utf8'
+  );
   return metaPath;
 }
 
@@ -668,19 +696,23 @@ export async function generateKeyframeNB21(
     const probed = probeMediaInfo(opts.outPath);
     const sha256 = sha256File(opts.outPath);
     const interactionId = `mock-nb21-${sha256.slice(0, 12)}`;
-    const metaPath = writeMetaFile(opts.outPath, {
-      interaction_id: interactionId,
-      previous_interaction_id: opts.previousInteractionId,
-      model,
-      aspect_ratio: aspectRatio,
-      image_size: imageSize,
-      width: probed.width,
-      height: probed.height,
-      sha256,
-      refs,
-      mock: true,
-      created_at: new Date().toISOString(),
-    });
+    const metaPath = writeMetaFile(
+      opts.outPath,
+      {
+        interaction_id: interactionId,
+        previous_interaction_id: opts.previousInteractionId,
+        model,
+        aspect_ratio: aspectRatio,
+        image_size: imageSize,
+        width: probed.width,
+        height: probed.height,
+        sha256,
+        refs,
+        mock: true,
+        created_at: new Date().toISOString(),
+      },
+      opts.apiKey
+    );
     return {
       outPath: opts.outPath,
       metaPath,
@@ -696,16 +728,45 @@ export async function generateKeyframeNB21(
   const apiKey = resolveApiKey(opts.apiKey);
   const fetchImpl = opts.fetchImpl ?? fetch;
 
-  const refParts = refs.map((refPath) => {
+  let totalRefBytes = 0;
+  for (const refPath of refs) {
     if (!fs.existsSync(refPath)) {
       throw new Error(`Reference image does not exist: ${refPath}`);
     }
-    return {
-      type: 'image',
-      mime_type: detectImageMimeType(refPath),
-      data: fs.readFileSync(refPath).toString('base64'),
-    };
-  });
+    totalRefBytes += fs.statSync(refPath).size;
+  }
+
+  const inlineLimitBytes =
+    opts.inlineRefLimitBytes ?? NB21_INLINE_REF_LIMIT_BYTES;
+  const useFilesApi = totalRefBytes > inlineLimitBytes;
+
+  const refParts: Array<Record<string, unknown>> = [];
+  if (useFilesApi) {
+    for (const refPath of refs) {
+      const uploaded = await uploadFileToGemini(
+        apiKey,
+        refPath,
+        detectImageMimeType(refPath),
+        {
+          fetchImpl,
+          pollIntervalMs: Math.min(opts.pollIntervalMs ?? 2000, 2000),
+        }
+      );
+      refParts.push({
+        type: 'image',
+        uri: uploaded.uri,
+        mime_type: uploaded.mimeType,
+      });
+    }
+  } else {
+    for (const refPath of refs) {
+      refParts.push({
+        type: 'image',
+        mime_type: detectImageMimeType(refPath),
+        data: fs.readFileSync(refPath).toString('base64'),
+      });
+    }
+  }
 
   const input =
     refParts.length === 0
@@ -769,19 +830,23 @@ export async function generateKeyframeNB21(
   writePngNormalized(imageBytes, opts.outPath);
   const probed = probeMediaInfo(opts.outPath);
   const sha256 = sha256File(opts.outPath);
-  const metaPath = writeMetaFile(opts.outPath, {
-    interaction_id: interactionId,
-    previous_interaction_id: opts.previousInteractionId,
-    model,
-    aspect_ratio: aspectRatio,
-    image_size: imageSize,
-    width: probed.width,
-    height: probed.height,
-    sha256,
-    refs,
-    mock: false,
-    created_at: new Date().toISOString(),
-  });
+  const metaPath = writeMetaFile(
+    opts.outPath,
+    {
+      interaction_id: interactionId,
+      previous_interaction_id: opts.previousInteractionId,
+      model,
+      aspect_ratio: aspectRatio,
+      image_size: imageSize,
+      width: probed.width,
+      height: probed.height,
+      sha256,
+      refs,
+      mock: false,
+      created_at: new Date().toISOString(),
+    },
+    apiKey
+  );
 
   return {
     outPath: opts.outPath,
@@ -851,21 +916,25 @@ export async function generateVideoOmni(
     const probed = probeMediaInfo(opts.outPath);
     const sha256 = sha256File(opts.outPath);
     const interactionId = `mock-omni-${sha256.slice(0, 12)}`;
-    const metaPath = writeMetaFile(opts.outPath, {
-      interaction_id: interactionId,
-      model,
-      aspect_ratio: aspectRatio,
-      duration_sec: opts.durationSec,
-      probed_duration_sec: probed.durationSec,
-      resolution,
-      width: probed.width,
-      height: probed.height,
-      has_audio: probed.hasAudio,
-      sha256,
-      images: orderedImages,
-      mock: true,
-      created_at: new Date().toISOString(),
-    });
+    const metaPath = writeMetaFile(
+      opts.outPath,
+      {
+        interaction_id: interactionId,
+        model,
+        aspect_ratio: aspectRatio,
+        duration_sec: opts.durationSec,
+        probed_duration_sec: probed.durationSec,
+        resolution,
+        width: probed.width,
+        height: probed.height,
+        has_audio: probed.hasAudio,
+        sha256,
+        images: orderedImages,
+        mock: true,
+        created_at: new Date().toISOString(),
+      },
+      opts.apiKey
+    );
     return {
       outPath: opts.outPath,
       metaPath,
@@ -958,21 +1027,25 @@ export async function generateVideoOmni(
 
   const probed = probeMediaInfo(opts.outPath);
   const sha256 = sha256File(opts.outPath);
-  const metaPath = writeMetaFile(opts.outPath, {
-    interaction_id: interactionId,
-    model,
-    aspect_ratio: aspectRatio,
-    duration_sec: opts.durationSec,
-    probed_duration_sec: probed.durationSec,
-    resolution,
-    width: probed.width,
-    height: probed.height,
-    has_audio: probed.hasAudio,
-    sha256,
-    images: orderedImages,
-    mock: false,
-    created_at: new Date().toISOString(),
-  });
+  const metaPath = writeMetaFile(
+    opts.outPath,
+    {
+      interaction_id: interactionId,
+      model,
+      aspect_ratio: aspectRatio,
+      duration_sec: opts.durationSec,
+      probed_duration_sec: probed.durationSec,
+      resolution,
+      width: probed.width,
+      height: probed.height,
+      has_audio: probed.hasAudio,
+      sha256,
+      images: orderedImages,
+      mock: false,
+      created_at: new Date().toISOString(),
+    },
+    apiKey
+  );
 
   return {
     outPath: opts.outPath,
