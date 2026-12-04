@@ -8,6 +8,7 @@ import {
   getDefaultVoiceIdForLang,
 } from '@make-pictures/remotion/audio/voices';
 import { auditStudioAudioLifetimes } from '../audio/audit-audio-tags';
+import { hasUvBinary } from '../cinema/stabilizer';
 import { discoverAudioManifests } from './audio';
 import {
   findInstalledPackageJson,
@@ -279,6 +280,42 @@ export async function runDoctorCommand(
       status: 'warn',
       detail:
         'Not installed yet. Run `npm install @make-pictures/remotion` to use visual kits & StyleLab.',
+    });
+  }
+
+  // 7. Cinema Studio diagnostics (Gemini API Key & uv OpenCV v3 stabilizer)
+  const geminiApiKey = process.env.GEMINI_API_KEY?.trim() ?? '';
+  const isGeminiPlaceholder =
+    !geminiApiKey ||
+    geminiApiKey === 'your_gemini_api_key_here' ||
+    geminiApiKey === 'twoj_klucz_api_gemini';
+  if (!isGeminiPlaceholder) {
+    results.push({
+      name: 'Gemini API Key (Cinema Studio)',
+      status: 'ok',
+      detail: 'Configured in environment/.env.local (NB2.1/Omni & AI images enabled)',
+    });
+  } else {
+    results.push({
+      name: 'Gemini API Key (Cinema Studio)',
+      status: 'warn',
+      detail:
+        'Optional — needed for Cinema Studio NB2.1/Omni & AI images; --mock and --dry-run work without it',
+    });
+  }
+
+  if (hasUvBinary()) {
+    results.push({
+      name: 'uv Python Runner (Cinema Stabilizer v3)',
+      status: 'ok',
+      detail: 'OpenCV 6-DOF + DIS stabilizer enabled',
+    });
+  } else {
+    results.push({
+      name: 'uv Python Runner (Cinema Stabilizer v3)',
+      status: 'warn',
+      detail:
+        'Optional — Cinema stabilization will automatically use FFmpeg fallback',
     });
   }
 

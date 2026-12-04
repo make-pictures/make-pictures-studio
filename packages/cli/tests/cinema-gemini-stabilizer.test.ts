@@ -21,6 +21,7 @@ import {
   stabilizeShot,
 } from '../src/cinema/stabilizer';
 import { NO_RASTER_TEXT_GUARD_CLAUSE } from '../src/commands/generate-image';
+import { runDoctorCommand } from '../src/commands/doctor';
 
 test('sanitizeSecretText redacts GEMINI_API_KEY, AIza, AQ, and query params', () => {
   const raw =
@@ -635,6 +636,87 @@ test('stabilizeShot handles enabled=false bypass and throws actionable error for
       /uv is required for stabilize\.mode="opencv"/
     );
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('runDoctorCommand reports Cinema Studio GEMINI_API_KEY and uv diagnostics without leaking secrets', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-doctor-'));
+  const prevGeminiKey = process.env.GEMINI_API_KEY;
+  const prevElevenKey = process.env.ELEVENLABS_API_KEY;
+  const origConsoleLog = console.log;
+
+  const captureDoctorOutput = async (): Promise<string> => {
+    const lines: string[] = [];
+    console.log = (...args: unknown[]) => {
+      lines.push(args.map((a) => String(a)).join(' '));
+    };
+    try {
+      await runDoctorCommand({ cwd: dir });
+    } finally {
+      console.log = origConsoleLog;
+    }
+    return lines.join('\n');
+  };
+
+  try {
+    // Provide minimal Remotion package stubs so doctor completes without throwing
+    fs.mkdirSync(path.join(dir, 'node_modules', 'remotion'), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, 'node_modules', 'remotion', 'package.json'),
+      JSON.stringify({ name: 'remotion', version: '4.0.0' })
+    );
+    fs.mkdirSync(path.join(dir, 'node_modules', '@remotion', 'cli'), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(dir, 'node_modules', '@remotion/cli', 'package.json'),
+      JSON.stringify({ name: '@remotion/cli', version: '4.0.0' })
+    );
+
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.ELEVENLABS_API_KEY;
+
+    // 1. Without GEMINI_API_KEY -> warn (non-blocking) + uv check
+    const missingOutput = await captureDoctorOutput();
+    assert.match(missingOutput, /Gemini API Key \(Cinema Studio\)/);
+    assert.match(missingOutput, /--mock and --dry-run work without it/);
+    assert.match(missingOutput, /uv Python Runner \(Cinema Stabilizer v3\)/);
+    if (hasUvBinary()) {
+      assert.match(missingOutput, /OpenCV 6-DOF \+ DIS stabilizer enabled/);
+    } else {
+      assert.match(missingOutput, /FFmpeg fallback/);
+    }
+
+    // 2. With real-looking GEMINI_API_KEY in .env.local -> ok, key value NEVER printed
+    const secretValue = 'AIzaSyDoctorSecretTestValue987654321';
+    fs.writeFileSync(
+      path.join(dir, '.env.local'),
+      `GEMINI_API_KEY=${secretValue}\n`,
+      'utf8'
+    );
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.ELEVENLABS_API_KEY;
+
+    const configuredOutput = await captureDoctorOutput();
+    assert.match(configuredOutput, /✅\s+Gemini API Key \(Cinema Studio\)/);
+    assert.match(configuredOutput, /uv Python Runner \(Cinema Stabilizer v3\)/);
+    assert.ok(
+      !configuredOutput.includes(secretValue),
+      'GEMINI_API_KEY value must NEVER be printed by doctor'
+    );
+  } finally {
+    console.log = origConsoleLog;
+    if (prevGeminiKey === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = prevGeminiKey;
+    }
+    if (prevElevenKey === undefined) {
+      delete process.env.ELEVENLABS_API_KEY;
+    } else {
+      process.env.ELEVENLABS_API_KEY = prevElevenKey;
+    }
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
