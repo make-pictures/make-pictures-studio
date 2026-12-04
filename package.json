@@ -35,6 +35,7 @@
     "voiceover": "tsx packages/cli/src/index.ts audio",
     "studio": "remotion studio src/index.ts",
     "render": "tsx packages/cli/src/index.ts render",
+    "cinema": "tsx packages/cli/src/index.ts cinema",
     "render:starter": "remotion render src/index.ts StarterStory out/starter-story.mp4 --fps=60",
     "render:vertical": "remotion render src/index.ts StarterStoryVertical out/starter-story-vertical.mp4 --fps=60",
     "render:diorama": "remotion render src/index.ts PaperDioramaDemo out/paper-diorama-demo.mp4 --fps=60 --gl=angle",

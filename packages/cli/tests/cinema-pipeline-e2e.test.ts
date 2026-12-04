@@ -19,7 +19,14 @@ import {
   runCinemaAudioStage,
 } from '../src/cinema/stages/audio';
 import { runCinemaRenderStage } from '../src/cinema/stages/render';
+import { runCinemaExportRemotionStage } from '../src/cinema/stages/export-remotion';
+import { runCinemaCommand } from '../src/cinema';
+import { runCli } from '../src/index';
 import { generateReviewHtml } from '../src/cinema/stages/review-html';
+import {
+  computeCinemaTotalFrames,
+  type CinemaManifest,
+} from '@make-pictures/remotion/kits/cinema';
 
 function createTempWorkspace(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-e2e-'));
@@ -338,6 +345,39 @@ test('cinema stages init -> cast -> set -> keyframes -> review.html work end-to-
     assert.equal(audioRes.generated, scene.shots.length);
     assert.equal(audioRes.reviewHtmlPath, reviewPath);
     assert.ok(fs.existsSync(masterPath));
+
+    // 9. export-remotion copies assets to public/cinema/<slug>/<sceneId>/ and writes generated/cinema-manifest.ts
+    const exportRes = await runCinemaExportRemotionStage({
+      slug: 'demo-film',
+      scene: 's01',
+      cwd: tmpDir,
+    });
+    const expectedPublicDir = path.join(tmpDir, 'public', 'cinema', 'demo-film', 's01');
+    const expectedManifestPath = path.join(prodDir, 'generated', 'cinema-manifest.ts');
+    assert.equal(exportRes.publicSceneDir, expectedPublicDir);
+    assert.equal(exportRes.manifestPath, expectedManifestPath);
+    assert.ok(exportRes.totalFrames > 0);
+    assert.ok(fs.existsSync(path.join(expectedPublicDir, `${firstShot.shotId}.mp4`)));
+    assert.ok(fs.existsSync(path.join(expectedPublicDir, `${firstShot.shotId}_start.png`)));
+    assert.ok(fs.existsSync(expectedManifestPath));
+    const manifestSrc = fs.readFileSync(expectedManifestPath, 'utf8');
+    assert.ok(manifestSrc.includes("from '@make-pictures/remotion/kits/cinema'"));
+    assert.ok(manifestSrc.includes('CinemaManifest'));
+    assert.ok(manifestSrc.includes(`cinema/demo-film/s01/${firstShot.shotId}.mp4`));
+
+    // Verify generated cinema-manifest.ts exports typed manifest matching computeCinemaTotalFrames
+    assert.ok(manifestSrc.includes('export const CINEMA_MANIFEST: CinemaManifest ='));
+    assert.ok(manifestSrc.includes('export const CINEMA_TOTAL_FRAMES: number ='));
+    const jsonMatch = manifestSrc.match(
+      /export const CINEMA_MANIFEST: CinemaManifest = (\{[\s\S]*?\});\n/
+    );
+    assert.ok(jsonMatch, 'Expected CINEMA_MANIFEST JSON object in cinema-manifest.ts');
+    const parsedManifest = JSON.parse(jsonMatch[1]) as CinemaManifest;
+    assert.equal(parsedManifest.slug, 'demo-film');
+    assert.equal(parsedManifest.sceneId, 's01');
+    assert.equal(parsedManifest.width, 1920);
+    assert.equal(parsedManifest.height, 1080);
+    assert.equal(computeCinemaTotalFrames(parsedManifest), exportRes.totalFrames);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -615,6 +655,99 @@ test('audio stage handles video without audio stream (pure silence loudnorm fall
     assert.ok(fs.existsSync(path.join(shotsDir, 's01_01_final.mp4')));
     assert.ok(fs.existsSync(path.join(shotsDir, 's01_02_final.mp4')));
     assert.ok(fs.existsSync(path.join(sceneOutDir, 's01-master.mp4')));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('runCinemaCommand and runCli dispatch cinema subcommands and boolean flags', async () => {
+  const tmpDir = createTempWorkspace();
+  try {
+    // Missing subcommand / --help prints usage without throwing
+    await runCinemaCommand(undefined, [], {});
+    await runCinemaCommand(undefined, [], { help: true });
+    await runCli(['cinema', '--help']);
+
+    // Unknown subcommand rejects clearly
+    await assert.rejects(
+      () => runCinemaCommand('bogus', ['demo'], { cwd: tmpDir }),
+      /Unknown cinema subcommand/
+    );
+
+    // runCli routes boolean flags --dry-run, --skip-audio, --use-stab without swallowing positional slug
+    await runCli([
+      'cinema',
+      'init',
+      'cli-film',
+      '--cwd',
+      tmpDir,
+      '--style=tactile-craft',
+      '--aspect=9:16',
+      '--lang=en',
+    ]);
+
+    const prodDir = path.join(tmpDir, 'src', 'videos', 'cli-film');
+    assert.ok(fs.existsSync(path.join(prodDir, 'cinema.json')));
+
+    await runCinemaCommand('cast', ['cli-film'], {
+      cwd: tmpDir,
+      mock: true,
+    });
+    await runCinemaCommand('set', ['cli-film', 'main'], {
+      cwd: tmpDir,
+      mock: true,
+    });
+    await runCinemaCommand('keyframes', ['cli-film'], {
+      cwd: tmpDir,
+      scene: 's01',
+      mock: true,
+    });
+
+    // Dry-run via runCli preserves positional slug when --dry-run and --skip-audio precede or follow
+    await runCli([
+      'cinema',
+      'render',
+      '--dry-run',
+      '--skip-audio',
+      'cli-film',
+      '--cwd',
+      tmpDir,
+    ]);
+
+    await runCli([
+      'cinema',
+      'render',
+      'cli-film',
+      '--cwd',
+      tmpDir,
+      '--mock',
+      '--skip-audio',
+      '--stabilize=ffmpeg',
+    ]);
+
+    await runCli([
+      'cinema',
+      'export-remotion',
+      '--use-stab',
+      'cli-film',
+      '--cwd',
+      tmpDir,
+    ]);
+
+    const publicVideo = path.join(
+      tmpDir,
+      'public',
+      'cinema',
+      'cli-film',
+      's01',
+      's01_01.mp4'
+    );
+    const manifestPath = path.join(prodDir, 'generated', 'cinema-manifest.ts');
+    assert.ok(fs.existsSync(publicVideo));
+    assert.ok(fs.existsSync(manifestPath));
+    const manifestSrc = fs.readFileSync(manifestPath, 'utf8');
+    assert.ok(manifestSrc.includes('"width": 1080'));
+    assert.ok(manifestSrc.includes('"height": 1920'));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

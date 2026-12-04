@@ -39,6 +39,7 @@ import {
   runStylesListCommand,
 } from './commands/styles';
 import { runVoicesCommand } from './commands/voices';
+import { runCinemaCommand } from './cinema';
 
 interface ParsedArgs {
   positionals: string[];
@@ -60,6 +61,9 @@ const BOOLEAN_FLAGS = new Set([
   'allow-fast-cuts',
   'gl-angle',
   'mine',
+  'dry-run',
+  'skip-audio',
+  'use-stab',
 ]);
 
 const NEGATIVE_NUMBER_TOKEN_RE = /^-?\d+(\.\d+)?$/;
@@ -203,6 +207,9 @@ Commands:
 
   assets sheet <dir> [--out=<dir>/_qa-assets-contact-sheet.png] [--cols=4] [--tile-width=420] [--tile-height=300] [--dir=<subdir>]
       Build dark-checkerboard QA contact-sheet PNG with built-in 5x7 bitmap labels for all images in a directory
+
+  cinema <init|cast|set|keyframes|render|audio|export-remotion> <slug> [options]
+      AI Cinema Storyboard & Gemini Omni pipeline (cast/set Bibles, NB2.1 keyframes, Omni video, -14 LUFS A2 audio, Remotion export)
 `);
 }
 
@@ -246,7 +253,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
     loadEnvFiles(cwd);
   }
 
-  if (!command || flags.help || command === 'help') {
+  if (!command || (flags.help && command !== 'cinema') || command === 'help') {
     printHelp();
     return;
   }
@@ -660,6 +667,11 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       );
     }
 
+    case 'cinema': {
+      await runCinemaCommand(positionals[1], positionals.slice(2), flags);
+      return;
+    }
+
     default:
       throw new Error(
         `Unknown command "${command}". Run \`make-pictures --help\` to see available commands.`
@@ -688,6 +700,7 @@ export * from './commands/styles';
 export * from './commands/voices';
 export * from './commands/workspace-paths';
 export * from './director/audit-direction';
+export * from './cinema';
 
 function resolveSelfFilename(): string | null {
   if (typeof __filename === 'string') {
