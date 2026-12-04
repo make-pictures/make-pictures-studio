@@ -54,6 +54,7 @@ const ZERO_THREE_SUBPATHS = [
   'utils/index',
   'style-lab/index',
   'elements/index',
+  'kits/cinema/index',
 ] as const;
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -261,6 +262,10 @@ function inspectTarball(
     assert(
       entrySet.has('package/dist/bin.mjs'),
       '@make-pictures/cli tarball must contain package/dist/bin.mjs'
+    );
+    assert(
+      entrySet.has('package/assets/cinema/stabilize_cinema_shot.py'),
+      '@make-pictures/cli tarball must contain package/assets/cinema/stabilize_cinema_shot.py'
     );
     for (const skill of EXPECTED_SKILLS) {
       const skillEntry = `package/assets/skills/${skill}/SKILL.md`;

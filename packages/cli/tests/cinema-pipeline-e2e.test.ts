@@ -21,6 +21,7 @@ import {
 import { runCinemaRenderStage } from '../src/cinema/stages/render';
 import { runCinemaExportRemotionStage } from '../src/cinema/stages/export-remotion';
 import { runCinemaCommand } from '../src/cinema';
+import { runAudioCommand } from '../src/commands/audio';
 import { runCli } from '../src/index';
 import { generateReviewHtml } from '../src/cinema/stages/review-html';
 import {
@@ -748,6 +749,180 @@ test('runCinemaCommand and runCli dispatch cinema subcommands and boolean flags'
     const manifestSrc = fs.readFileSync(manifestPath, 'utf8');
     assert.ok(manifestSrc.includes('"width": 1080'));
     assert.ok(manifestSrc.includes('"height": 1920'));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('resolveAudioCuePath resolves flat, audio-manifest.ts, and subdirectory fallbacks in order', () => {
+  const tmpDir = createTempWorkspace();
+  try {
+    const studioDir = tmpDir;
+    const publicDir = path.join(tmpDir, 'public');
+    const prodDir = path.join(tmpDir, 'src', 'videos', 'res-test');
+    const slug = 'res-test';
+
+    // Missing file with kind returns expected subdir path
+    assert.equal(
+      resolveAudioCuePath(
+        { clipId: 'missing_vo', offsetSec: 0, gain: 1.0 },
+        studioDir,
+        publicDir,
+        slug,
+        prodDir,
+        'voiceover'
+      ),
+      path.join(publicDir, 'audio', slug, 'voiceovers', 'missing_vo.mp3')
+    );
+
+    // Subdirectory fallback without manifest
+    const sfxSub = path.join(publicDir, 'audio', slug, 'sfx', 'click.mp3');
+    fs.mkdirSync(path.dirname(sfxSub), { recursive: true });
+    fs.writeFileSync(sfxSub, 'stub', 'utf8');
+    assert.equal(
+      resolveAudioCuePath(
+        { clipId: 'click', offsetSec: 0, gain: 1.0 },
+        studioDir,
+        publicDir,
+        slug,
+        prodDir,
+        'sfx'
+      ),
+      sfxSub
+    );
+
+    // Manifest lookup resolves custom audioFile paths for voiceover, sfx, and music
+    const customMusic = path.join(publicDir, 'custom', 'theme.mp3');
+    fs.mkdirSync(path.dirname(customMusic), { recursive: true });
+    fs.writeFileSync(customMusic, 'stub', 'utf8');
+
+    const manifestPath = path.join(prodDir, 'generated', 'audio-manifest.ts');
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    fs.writeFileSync(
+      manifestPath,
+      `export const VOICEOVER_MANIFEST = {};\n` +
+        `export const MUSIC_MANIFEST = ${JSON.stringify({
+          id: 'main_score',
+          audioFile: 'custom/theme.mp3',
+        })};\n` +
+        `export const SFX_MANIFEST = {};\n`,
+      'utf8'
+    );
+
+    assert.equal(
+      resolveAudioCuePath(
+        { clipId: 'main_score', baseVolume: 0.2, duckedVolume: 0.08, fadeInSec: 0, fadeOutSec: 0 },
+        studioDir,
+        publicDir,
+        slug,
+        prodDir,
+        'music'
+      ),
+      customMusic
+    );
+
+    // Flat path takes precedence when present
+    const flatMusic = path.join(publicDir, 'audio', slug, 'main_score.mp3');
+    fs.mkdirSync(path.dirname(flatMusic), { recursive: true });
+    fs.writeFileSync(flatMusic, 'stub', 'utf8');
+    assert.equal(
+      resolveAudioCuePath(
+        { clipId: 'main_score', baseVolume: 0.2, duckedVolume: 0.08, fadeInSec: 0, fadeOutSec: 0 },
+        studioDir,
+        publicDir,
+        slug,
+        prodDir,
+        'music'
+      ),
+      flatMusic
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('cinema init -> make-pictures audio --mock -> keyframes -> render produces s01-master.mp4 using real audio outputs', async () => {
+  const tmpDir = createTempWorkspace();
+  try {
+    const slug = 'real-audio-film';
+    await runCinemaInitStage({
+      slug,
+      style: 'tactile-craft',
+      aspectRatio: '16:9',
+      lang: 'en',
+      cwd: tmpDir,
+    });
+
+    // Wire scene.music to the score id scaffolded in audio.json ('main_score') with fadeOutSec
+    const prodDir = path.join(tmpDir, 'src', 'videos', slug);
+    const scenePath = path.join(prodDir, 'scenes', 's01.json');
+    const sceneJson = JSON.parse(fs.readFileSync(scenePath, 'utf8')) as {
+      music?: unknown;
+    };
+    sceneJson.music = {
+      clipId: 'main_score',
+      baseVolume: 0.22,
+      duckedVolume: 0.08,
+      fadeInSec: 0.3,
+      fadeOutSec: 0.4,
+    };
+    fs.writeFileSync(scenePath, JSON.stringify(sceneJson, null, 2), 'utf8');
+
+    // Run real make-pictures audio command in --mock mode
+    await runAudioCommand({
+      productionSlug: slug,
+      cwd: tmpDir,
+      mock: true,
+    });
+
+    assert.ok(
+      fs.existsSync(path.join(prodDir, 'generated', 'audio-manifest.ts')),
+      'Expected generated/audio-manifest.ts from runAudioCommand'
+    );
+    assert.ok(
+      fs.existsSync(
+        path.join(tmpDir, 'public', 'audio', slug, 'voiceovers', 's01_01.mp3')
+      )
+    );
+    assert.ok(
+      fs.existsSync(
+        path.join(tmpDir, 'public', 'audio', slug, 'sfx', 'lamp_click.mp3')
+      )
+    );
+    assert.ok(
+      fs.existsSync(
+        path.join(tmpDir, 'public', 'audio', slug, 'music', 'main_score.mp3')
+      )
+    );
+
+    // Run keyframes --mock and render --mock (which automatically runs cinema audio)
+    await runCinemaKeyframesStage({
+      slug,
+      scene: 's01',
+      cwd: tmpDir,
+      mock: true,
+    });
+
+    const renderRes = await runCinemaRenderStage({
+      slug,
+      scene: 's01',
+      cwd: tmpDir,
+      mock: true,
+      stabilizeModeOverride: 'ffmpeg',
+    });
+    assert.equal(renderRes.stage, 'render');
+
+    const masterPath = path.join(
+      tmpDir,
+      'out',
+      'cinema',
+      slug,
+      'scenes',
+      's01',
+      's01-master.mp4'
+    );
+    assert.ok(fs.existsSync(masterPath), 'Expected s01-master.mp4 to be produced');
+    assert.ok(fs.statSync(masterPath).size > 0, 'Expected non-empty s01-master.mp4');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

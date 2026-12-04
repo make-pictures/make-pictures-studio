@@ -103,7 +103,7 @@ npx make-pictures cinema render <slug> [--scene=s01] [--only=s01_01] [--concurre
 ```bash
 npx make-pictures cinema audio <slug> [--scene=s01] [--only=s01_01] [--dry-run] [--mock]
 ```
-- Mixes `audioA2.voiceovers[]` (`clipId` → `public/audio/<slug>/<clipId>.mp3`, or explicit `path`), `audioA2.sfx[]`, continuous ducked `scene.music` (`baseVolume` vs `duckedVolume` during voiceovers), and optional `keepOmniFoley` (`boolean` or `{ startSec, endSec, gain }`).
+- Mixes `audioA2.voiceovers[]`, `audioA2.sfx[]`, continuous ducked `scene.music` (`baseVolume` vs `duckedVolume` during voiceovers), and optional `keepOmniFoley` (`boolean` or `{ startSec, endSec, gain }`). Each cue accepts an explicit `path` or a `clipId` (resolved from `public/audio/<slug>/<clipId>.mp3`, `generated/audio-manifest.ts`, or `public/audio/<slug>/{voiceovers,sfx,music}/<clipId>.mp3`).
 - Applies **2-pass EBU R128 `-14 LUFS`** linear `loudnorm` (`I=-14.0:TP=-2.2:LRA=11`) + `alimiter`, optional `videoFadeInSec` / `videoFadeOutSec`, writes `<shotId>_final.mp4`, losslessly concatenates `<sceneId>-master.mp4`, verifies **`DECODE_OK`** via `ffmpeg`, and updates `review.html`.
 
 ### Optional Step 7: Hybrid Remotion Export (`cinema export-remotion`)

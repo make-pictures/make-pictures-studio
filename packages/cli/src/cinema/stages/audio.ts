@@ -31,15 +31,19 @@ export interface CinemaAudioOptions {
   mock?: boolean;
 }
 
+export type AudioCueKind = 'voiceover' | 'sfx' | 'music';
+
 export interface MixShotAudioA2Params {
   shot: CinemaShot;
   stabMp4: string;
   finalMp4: string;
   sceneMusic?: SceneMusic;
   shotStartInScene: number;
+  isLastShot?: boolean;
   studioDir: string;
   publicDir: string;
   slug: string;
+  productionDir?: string;
 }
 
 interface LoudnormStats {
@@ -98,14 +102,140 @@ export function hasAudioStream(filePath: string): boolean {
   return stdout.length > 0;
 }
 
+const KIND_TO_AUDIO_SUBDIR: Record<AudioCueKind, string> = {
+  voiceover: 'voiceovers',
+  sfx: 'sfx',
+  music: 'music',
+};
+
+function getSubdirSearchOrder(kind?: AudioCueKind): string[] {
+  const all = ['voiceovers', 'sfx', 'music'];
+  if (!kind) return all;
+  const primary = KIND_TO_AUDIO_SUBDIR[kind];
+  return [primary, ...all.filter((dir) => dir !== primary)];
+}
+
+function extractExportedJson<T>(source: string, exportName: string): T | null {
+  const re = new RegExp(`export\\s+const\\s+${exportName}(?:\\s*:[^=]+)?\\s*=\\s*`);
+  const match = re.exec(source);
+  if (!match) return null;
+
+  let i = match.index + match[0].length;
+  while (i < source.length && /\s/.test(source[i])) i += 1;
+  if (source.startsWith('null', i)) return null;
+
+  const open = source[i];
+  if (open !== '{' && open !== '[') return null;
+  const close = open === '{' ? '}' : ']';
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let j = i; j < source.length; j += 1) {
+    const ch = source[j];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === open) {
+      depth += 1;
+    } else if (ch === close) {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return JSON.parse(source.slice(i, j + 1)) as T;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function lookupClipInAudioManifest(
+  productionDir: string,
+  publicDir: string,
+  cleanId: string,
+  kind?: AudioCueKind
+): string | null {
+  const manifestPath = path.join(productionDir, 'generated', 'audio-manifest.ts');
+  if (!fs.existsSync(manifestPath)) return null;
+
+  let source: string;
+  try {
+    source = fs.readFileSync(manifestPath, 'utf8');
+  } catch {
+    return null;
+  }
+
+  const checkVoiceovers = (): string | null => {
+    const voMap = extractExportedJson<Record<string, { audioFile?: string }>>(
+      source,
+      'VOICEOVER_MANIFEST'
+    );
+    const audioFile = voMap?.[cleanId]?.audioFile?.trim();
+    return audioFile ? path.resolve(publicDir, audioFile.replace(/^\/+/, '')) : null;
+  };
+
+  const checkSfx = (): string | null => {
+    const sfxMap = extractExportedJson<Record<string, { audioFile?: string }>>(
+      source,
+      'SFX_MANIFEST'
+    );
+    const audioFile = sfxMap?.[cleanId]?.audioFile?.trim();
+    return audioFile ? path.resolve(publicDir, audioFile.replace(/^\/+/, '')) : null;
+  };
+
+  const checkMusic = (): string | null => {
+    const musicEntry = extractExportedJson<{ id?: string; audioFile?: string }>(
+      source,
+      'MUSIC_MANIFEST'
+    );
+    if (!musicEntry?.audioFile?.trim()) return null;
+    const entryId = musicEntry.id?.trim().replace(/\.mp3$/i, '');
+    if (entryId === cleanId) {
+      return path.resolve(publicDir, musicEntry.audioFile.trim().replace(/^\/+/, ''));
+    }
+    return null;
+  };
+
+  const checks =
+    kind === 'sfx'
+      ? [checkSfx, checkVoiceovers, checkMusic]
+      : kind === 'music'
+        ? [checkMusic, checkVoiceovers, checkSfx]
+        : [checkVoiceovers, checkSfx, checkMusic];
+
+  for (const check of checks) {
+    const candidate = check();
+    if (candidate && fs.existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
 /**
- * Resolves an audio cue reference (`path` relative to `studioDir`, or `clipId` under `<publicDir>/audio/<slug>/<clipId>.mp3`).
+ * Resolves an audio cue reference (`path` relative to `studioDir`, or `clipId` via
+ * flat `<publicDir>/audio/<slug>/<clipId>.mp3`, `<productionDir>/generated/audio-manifest.ts`,
+ * or `<publicDir>/audio/<slug>/{voiceovers,sfx,music}/<clipId>.mp3`).
  */
 export function resolveAudioCuePath(
   cue: AudioCueRef | SceneMusic | Pick<AudioCueRef, 'path' | 'clipId'>,
   studioDir: string,
   publicDir: string,
-  slug: string
+  slug: string,
+  productionDir?: string,
+  kind?: AudioCueKind
 ): string {
   const rawPath = cue.path?.trim();
   if (rawPath) {
@@ -115,7 +245,40 @@ export function resolveAudioCuePath(
   const rawClipId = cue.clipId?.trim();
   if (rawClipId) {
     const cleanId = rawClipId.replace(/\.mp3$/i, '');
-    return path.resolve(publicDir, 'audio', slug, `${cleanId}.mp3`);
+    const audioSlugDir = path.resolve(publicDir, 'audio', slug);
+
+    // 1. Flat path: public/audio/<slug>/<cleanId>.mp3
+    const flatPath = path.join(audioSlugDir, `${cleanId}.mp3`);
+    if (fs.existsSync(flatPath)) {
+      return flatPath;
+    }
+
+    // 2. Lookup in <productionDir>/generated/audio-manifest.ts
+    if (productionDir) {
+      const fromManifest = lookupClipInAudioManifest(
+        productionDir,
+        publicDir,
+        cleanId,
+        kind
+      );
+      if (fromManifest) {
+        return fromManifest;
+      }
+    }
+
+    // 3. Subdirectory fallback: public/audio/<slug>/{voiceovers,sfx,music}/<cleanId>.mp3
+    for (const subdir of getSubdirSearchOrder(kind)) {
+      const subPath = path.join(audioSlugDir, subdir, `${cleanId}.mp3`);
+      if (fs.existsSync(subPath)) {
+        return subPath;
+      }
+    }
+
+    // 4. None exist yet: return expected path for a clear missing-file error
+    if (kind) {
+      return path.join(audioSlugDir, KIND_TO_AUDIO_SUBDIR[kind], `${cleanId}.mp3`);
+    }
+    return flatPath;
   }
 
   throw new Error('Audio cue must specify either "path" or "clipId".');
@@ -186,9 +349,11 @@ export function mixShotAudioA2(params: MixShotAudioA2Params): void {
     finalMp4,
     sceneMusic,
     shotStartInScene,
+    isLastShot,
     studioDir,
     publicDir,
     slug,
+    productionDir,
   } = params;
 
   const dur = probeDurationSec(stabMp4);
@@ -204,7 +369,14 @@ export function mixShotAudioA2(params: MixShotAudioA2Params): void {
   let idx = 1;
 
   for (const vo of vos) {
-    const vp = resolveAudioCuePath(vo, studioDir, publicDir, slug);
+    const vp = resolveAudioCuePath(
+      vo,
+      studioDir,
+      publicDir,
+      slug,
+      productionDir,
+      'voiceover'
+    );
     if (!fs.existsSync(vp)) {
       throw new Error(`Missing voiceover audio for shot "${shot.shotId}": ${vp}`);
     }
@@ -221,7 +393,14 @@ export function mixShotAudioA2(params: MixShotAudioA2Params): void {
   }
 
   for (const sfx of sfxList) {
-    const sp = resolveAudioCuePath(sfx, studioDir, publicDir, slug);
+    const sp = resolveAudioCuePath(
+      sfx,
+      studioDir,
+      publicDir,
+      slug,
+      productionDir,
+      'sfx'
+    );
     if (!fs.existsSync(sp)) {
       throw new Error(`Missing SFX audio for shot "${shot.shotId}": ${sp}`);
     }
@@ -238,7 +417,14 @@ export function mixShotAudioA2(params: MixShotAudioA2Params): void {
   }
 
   if (sceneMusic && (a2?.useSceneMusic ?? true)) {
-    const mp = resolveAudioCuePath(sceneMusic, studioDir, publicDir, slug);
+    const mp = resolveAudioCuePath(
+      sceneMusic,
+      studioDir,
+      publicDir,
+      slug,
+      productionDir,
+      'music'
+    );
     if (!fs.existsSync(mp)) {
       throw new Error(`Missing scene music file: ${mp}`);
     }
@@ -252,7 +438,9 @@ export function mixShotAudioA2(params: MixShotAudioA2Params): void {
       shotStartInScene === 0 && sceneMusic.fadeInSec > 0
         ? sceneMusic.fadeInSec
         : 0;
-    const fadeOutDur = a2?.musicFadeOutSec ?? 0;
+    const fadeOutDur =
+      a2?.musicFadeOutSec ??
+      (isLastShot && sceneMusic.fadeOutSec > 0 ? sceneMusic.fadeOutSec : 0);
     const fadeInClause =
       fadeInDur > 0 ? `,afade=t=in:st=0:d=${fadeInDur.toFixed(2)}` : '';
     const fadeOutClause =
@@ -539,7 +727,9 @@ export async function runCinemaAudioStage(
   const items: StagePlanItem[] = [];
   let offsetAcc = 0;
 
-  for (const shot of scene.shots) {
+  for (let i = 0; i < scene.shots.length; i += 1) {
+    const shot = scene.shots[i];
+    const isLastShot = i === scene.shots.length - 1;
     const stabMp4 = path.join(shotsDir, `${shot.shotId}_stab.mp4`);
     const finalMp4 = path.join(shotsDir, `${shot.shotId}_final.mp4`);
     shotFiles.push(finalMp4);
@@ -568,9 +758,11 @@ export async function runCinemaAudioStage(
         finalMp4,
         sceneMusic: scene.music,
         shotStartInScene: offsetAcc,
+        isLastShot,
         studioDir: paths.workspace.studioDir,
         publicDir,
         slug: paths.slug,
+        productionDir: paths.productionDir,
       });
     }
 
