@@ -2,15 +2,15 @@
 
 **make.pictures** to warstwa produkcyjna, zestawy wizualne `2D / 2.5D / 3D`, pipeline audio ElevenLabs + mastering `-14 LUFS` oraz twarda bramka QA dla projektów **Remotion 4 + React 19**.
 
-> **Tandem z `remotion-dev/skills`:** Podstawy API Remotion (`<Composition>`, `spring()`, `interpolate()`, `<Img>`, `<OffthreadVideo>`, `npx remotion studio`, `remotion render`) bierz z oficjalnych **`remotion-dev/skills`** (`npx remotion skills add`). Reguły produkcji, stylów, audio i kitów ładuj progresywnie z **5 kanonicznych skilli** w `skills/`.
+> **Tandem z `remotion-dev/skills`:** Podstawy API Remotion (`<Composition>`, `spring()`, `interpolate()`, `<Img>`, `<OffthreadVideo>`, `npx remotion studio`, `remotion render`) bierz z oficjalnych **`remotion-dev/skills`** (`npx remotion skills add`). Reguły produkcji, stylów, audio, kitów i pipeline'u Cinema ładuj progresywnie z **6 kanonicznych skilli** w `skills/`.
 
 ## 1. Onboarding, Konfiguracja i Natywne `npx remotion studio`
-1. Uruchom `npx -y @make-pictures/cli@latest onboard --lang=pl` — wykrywa pusty katalog (`create-make-pictures`), istniejący projekt Remotion (`npx make-pictures init` in-place) lub aplikację SaaS (`init --dir=videos`), instaluje `remotion-dev/skills` + 5 skilli `make.pictures`, sprawdza `ffmpeg` i opcjonalnie podpina `ELEVENLABS_API_KEY` do `.env.local` (nigdy nie proś o klucz na czacie ani nie wypisuj `.env.local`; bez klucza działa tryb `--mock`).
+1. Uruchom `npx -y @make-pictures/cli@latest onboard --lang=pl` — wykrywa pusty katalog (`create-make-pictures`), istniejący projekt Remotion (`npx make-pictures init` in-place) lub aplikację SaaS (`init --dir=videos`), instaluje `remotion-dev/skills` + 6 skilli `make.pictures`, sprawdza `ffmpeg` i opcjonalnie podpina `ELEVENLABS_API_KEY` do `.env.local` (nigdy nie proś o klucz na czacie ani nie wypisuj `.env.local`; bez klucza działa tryb `--mock`).
 2. **Zero własnego IDE i zero lock-in:** Kompozycje rejestruj bezpośrednio jako `<Composition schema={...} defaultProps={...} />` w `src/Root.tsx` (w tym `StyleLab` z `@make-pictures/remotion/style-lab`) i podglądaj w natywnym **`npx remotion studio`** (lub alias `npx make-pictures studio`). Opcjonalny `make-pictures.json` nadpisuje ścieżki (`entryPoint`, `publicDir`, `videosDir`, `stylesDir`, `lang`, `fps`).
-3. **Komendy CLI (`npx make-pictures`):** `onboard`, `init`, `new <slug> [--space=2d|2.5d|3d] [--kit=...] [--style=...] [--lang=pl|en]`, `doctor`, `styles [--space=...]`, `style new <slug> --from=...`, `audio [slug] [--mock] [--force]`, `voices --lang=pl|en [--audition="..."]`, `music`, `sfx`, `image "<prompt>" --style=<id>`, `cutout <plik> --out=...`, `assets clean-scan|sheet`, `qa <CompositionId> [--grid=auto]`, `render <CompositionId>`, `elements build`, `studio`.
+3. **Komendy CLI (`npx make-pictures`):** `onboard`, `init`, `new <slug> [--space=2d|2.5d|3d] [--kit=...] [--style=...] [--lang=pl|en]`, `doctor`, `styles [--space=...]`, `style new <slug> --from=...`, `audio [slug] [--mock] [--force]`, `voices --lang=pl|en [--audition="..."]`, `music`, `sfx`, `image "<prompt>" --style=<id>`, `cutout <plik> --out=...`, `assets clean-scan|sheet`, `cinema <init|cast|set|keyframes|render|audio|export-remotion> <slug>`, `qa <CompositionId> [--grid=auto]`, `render <CompositionId>`, `elements build`, `studio`.
 
 ## 2. Bramka Art Direction (`DimensionalSpace × StylePreset`) i Higiena Zasobów
-- **Pakiety:** `@make-pictures/remotion` (subpaths: `.`, `./style`, `./style/presets`, `./audio`, `./audio/voices`, `./camera`, `./kinematics`, `./director`, `./optics`, `./types`, `./utils`, `./style-lab`, `./elements`, `./kits/{editorial-collage,vector-scene-2d,motion-diagrams-2d,kinetic-typography,data-storytelling,product-frames,vfx,paper-diorama-3d,isometric-3d,tactile-3d}` — root `.` i `./kinematics` mają zero importów `three`).
+- **Pakiety:** `@make-pictures/remotion` (subpaths: `.`, `./style`, `./style/presets`, `./audio`, `./audio/voices`, `./camera`, `./kinematics`, `./director`, `./optics`, `./types`, `./utils`, `./style-lab`, `./elements`, `./kits/{editorial-collage,vector-scene-2d,motion-diagrams-2d,kinetic-typography,data-storytelling,product-frames,vfx,paper-diorama-3d,isometric-3d,tactile-3d,cinema}` — root `.`, `./kinematics` i `./kits/cinema` mają zero importów `three`).
 - **Krok 1 (`art-direction-and-styles`) — zakaz ślepego wyboru `paper-diorama-3d`:** Dopasuj temat na matrycy **`DimensionalSpace ('2d' | '2.5d' | '3d') × 10 BUILT_IN_STYLES`** (`minimal-product`, `sketch-notebook`, `retro-pc`, `brutalist-poster`, `cyber-telemetry`, `tactile-craft`, `editorial-press`, `archival-chronicle`, `soft-clay`, `glass-studio`) lub własnych `styles/*.style.json`.
 - **Zakaz siatek kafelków `3×2` i higiena rastrów:** Wyliczanki wizualizuj przez `<EditorialPanoramaTrack />` + Ken Burns lub kolaż warstwowy. Ilustracje AI generuj przez `npx make-pictures image --style=<id>` (zakaz tekstu w rastrze). Jasne obiekty na białym tle wycinaj wyłącznie przez `npx make-pictures cutout` (`/SMask` lub Exterior Border Flood-Fill + test ciemnej szachownicy `#0F172A`/`#1E293B`; zakaz globalnego progowania `rgb > 245 => alpha = 0`). Skany archiwalne czyść przez `assets clean-scan`, weryfikuj `assets sheet` i loguj źródła w `SOURCES.md`.
 
@@ -27,7 +27,7 @@
 3. **Test `auditSceneCollisions3D` (3D) + twarda bramka `npx make-pictures qa <CompositionId>`** (`--grid=auto`, natywnie przez `selectComposition`) i inspekcja `out/qa-<CompositionId>.png` (`f=0` `0.00`, `>= 18px`, `9:16` Golden Safe Box `x ∈ [40, 910], y ∈ [220, 1380]`).
 4. **`npm run typecheck`, `npx make-pictures render <CompositionId>` (`-14 LUFS`) i odsłuch finalnego `.mp4`**.
 
-## 5. Routing 5 Kanonicznych Skilli (`skills/<skill>/SKILL.md`)
+## 5. Routing 6 Kanonicznych Skilli (`skills/<skill>/SKILL.md`)
 | Zadanie | Skill |
 | :--- | :--- |
 | Proces 6 kroków, `audio.json`, `make-pictures.json`, pacing, `qa`, `render`, `elements` | `make-pictures-director` |
@@ -35,3 +35,4 @@
 | ElevenLabs `eleven_v4`/`v3`, `dialogueInputs`, natywne głosy PL/EN, fonetyka, `SmartMusicBed`, `SoundCue`, `-14 LUFS` | `sound-and-music-design` |
 | Kity 2D (`editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `vfx`), optyka i kamera 2D | `kits-2d` |
 | Kity 2.5D/3D (`paper-diorama-3d`, `isometric-3d`, `tactile-3d`), kinematyka Disneya, kamera 3D Shot DSL i audyt SAT 0 kolizji | `kits-3d-and-kinematics` |
+| AI Cinema (`cinema init\|cast\|set\|keyframes\|render\|audio\|export-remotion`), NB2.1 (`<= 14` refs), Omni 1.2 (`<= 6` img, bez `<FIRST_FRAME>`), stabilizator v3 6-DOF, `review.html` i `@make-pictures/remotion/kits/cinema` | `cinema-storyboard-omni` |

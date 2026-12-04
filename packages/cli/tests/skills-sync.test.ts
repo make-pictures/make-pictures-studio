@@ -8,6 +8,7 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../
 
 const EXPECTED_SKILLS = [
   'art-direction-and-styles',
+  'cinema-storyboard-omni',
   'kits-2d',
   'kits-3d-and-kinematics',
   'make-pictures-director',
@@ -17,7 +18,7 @@ const EXPECTED_SKILLS = [
 const FORBIDDEN_LEGACY_PATTERN =
   /@make-pictures\/studio|@make-pictures\/core|@make-pictures\/kits|\.props\.json|registry\.ts|Studio Web/i;
 
-test('skills/ contains exactly the 5 canonical v3 skills with zero legacy references', () => {
+test('skills/ contains exactly the 6 canonical v3 skills with zero legacy references', () => {
   const dirs = fs
     .readdirSync(path.join(ROOT_DIR, 'skills'), { withFileTypes: true })
     .filter((d) => d.isDirectory())
@@ -123,5 +124,32 @@ test('v3 skills preserve high-signal domain rules and stay domain-agnostic', () 
     'DeformableSheet3D',
   ]) {
     assert.ok(kits3dSkill.includes(token), `kits-3d-and-kinematics must document ${token}`);
+  }
+
+  const cinemaSkill = fs.readFileSync(
+    path.join(ROOT_DIR, 'skills', 'cinema-storyboard-omni', 'SKILL.md'),
+    'utf8'
+  );
+  for (const token of [
+    'cinema init',
+    'cinema cast',
+    'cinema set',
+    'cinema keyframes',
+    'cinema render',
+    'cinema audio',
+    'cinema export-remotion',
+    'review.html',
+    'stateRules',
+    'previous_interaction_id',
+    'stabilize_cinema_shot.py',
+    '-14 LUFS',
+    '<FIRST_FRAME>',
+    'NO_RASTER_TEXT',
+    '--dry-run',
+    '@make-pictures/remotion/kits/cinema',
+    'CinemaSequence',
+    'CinemaShotPlate',
+  ]) {
+    assert.ok(cinemaSkill.includes(token), `cinema-storyboard-omni must document ${token}`);
   }
 });

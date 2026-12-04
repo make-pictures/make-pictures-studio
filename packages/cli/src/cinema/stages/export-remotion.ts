@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {
-  computeCinemaTotalFrames,
-  type CinemaManifest,
-  type CinemaManifestShot,
+import type {
+  CinemaManifest,
+  CinemaManifestShot,
 } from '@make-pictures/remotion/kits/cinema';
 import { probeDurationSec } from './audio';
 import {
@@ -25,6 +24,15 @@ export interface CinemaExportRemotionResult {
   manifestPath: string;
   publicSceneDir: string;
   totalFrames: number;
+}
+
+function sumManifestFrames(manifest: CinemaManifest): number {
+  return manifest.shots.reduce((total, shot) => {
+    const frames = Number.isFinite(shot.durationInFrames)
+      ? Math.max(0, Math.round(shot.durationInFrames))
+      : 0;
+    return total + frames;
+  }, 0);
 }
 
 function dimensionsForAspectRatio(aspectRatio: '16:9' | '9:16'): {
@@ -167,7 +175,7 @@ export async function runCinemaExportRemotionStage(
     shots: manifestShots,
   };
 
-  const totalFrames = computeCinemaTotalFrames(manifest);
+  const totalFrames = sumManifestFrames(manifest);
 
   if (!dryRun) {
     fs.writeFileSync(manifestPath, buildCinemaManifestSource(manifest), 'utf8');

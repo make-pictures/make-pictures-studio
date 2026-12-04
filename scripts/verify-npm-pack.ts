@@ -33,6 +33,7 @@ const PACKAGES: PackageSpec[] = [
 
 const EXPECTED_SKILLS = [
   'art-direction-and-styles',
+  'cinema-storyboard-omni',
   'kits-2d',
   'kits-3d-and-kinematics',
   'make-pictures-director',
@@ -715,7 +716,7 @@ export const RemotionRoot: React.FC = () => (
       `Expected valid QA contact sheet at ${qaHelloPng}`
     );
     console.log(
-      `  ✓ Path B verified (existing src/Root.tsx untouched, 5 skills synced, tsc --noEmit, qa HelloWorld ${Math.round(fs.statSync(qaHelloPng).size / 1024)} KB)`
+      `  ✓ Path B verified (existing src/Root.tsx untouched, 6 skills synced, tsc --noEmit, qa HelloWorld ${Math.round(fs.statSync(qaHelloPng).size / 1024)} KB)`
     );
 
     logStep('5/5 • Cleanup & Final Summary');
