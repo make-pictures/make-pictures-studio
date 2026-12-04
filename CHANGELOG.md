@@ -6,6 +6,18 @@ The project adheres to [Semantic Versioning](https://semver.org/) and is release
 
 ---
 
+## [3.1.0] — 2026-12-04
+
+### Added
+- **Cinema Studio Pipeline (`npx make-pictures cinema <init|cast|set|keyframes|render|audio|export-remotion>`):** First-class declarative AI Cinema track (Cast Bible → Set Bible with `StylePreset` + `stateRules` → Nano Banana 2.1 multi-turn 2K keyframes → self-contained `review.html` Director Gate → Gemini Omni 1.2 Flash 1080p video → A2 ElevenLabs/SFX/music mix with 2-pass `-14 LUFS` mastering & `DECODE_OK` concat), supporting `16:9` and `9:16`, SHA-256 content-addressed caching, `--dry-run`, and `--mock` with zero extra npm dependencies.
+- **Upgraded v3 Stabilizer (`stabilize_cinema_shot.py` + `stabilizer.ts`):** 6-DOF `MOTION_AFFINE` global lock (with `MOTION_EUCLIDEAN` fallback), 25-frame long-window median DIS micro-de-jitter, `atadenoise` de-boil, and 4-corner displacement jitter audit via optional `uv` OpenCV runner with automatic FFmpeg fallback.
+- **Zero-Three.js Remotion Cinema Kit (`@make-pictures/remotion/kits/cinema`):** Added `<CinemaShotPlate />` and `<CinemaSequence />` plus `cinema export-remotion` bridge for mixing stabilized AI Cinema shots with Remotion titles, captions, and 2D/3D overlays.
+- **6th Canonical Skill & Diagnostics:** Added `skills/cinema-storyboard-omni/SKILL.md` (auto-synced by `init`/`onboard`), updated `AGENTS.md`/`CLAUDE.md`, and added `GEMINI_API_KEY` + `uv` diagnostics to `npx make-pictures doctor`.
+
+🔗 [GitHub Release `v3.1.0`](https://github.com/make-pictures/make-pictures-studio/releases/tag/v3.1.0)
+
+---
+
 ## [3.0.0] — 2026-11-25
 
 ### Breaking Changes

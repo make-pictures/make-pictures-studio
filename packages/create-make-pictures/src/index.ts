@@ -90,7 +90,7 @@ function buildPackageJson(name: string): Record<string, unknown> {
       typecheck: 'tsc --noEmit',
     },
     dependencies: {
-      '@make-pictures/remotion': '^3.0.0',
+      '@make-pictures/remotion': '^3.1.0',
       '@remotion/bundler': '^4.0.545',
       '@remotion/cli': '^4.0.545',
       '@remotion/google-fonts': '^4.0.545',
@@ -104,7 +104,7 @@ function buildPackageJson(name: string): Record<string, unknown> {
       zod: '^3.24.2',
     },
     devDependencies: {
-      '@make-pictures/cli': '^3.0.0',
+      '@make-pictures/cli': '^3.1.0',
       '@types/react': '^19.1.0',
       '@types/react-dom': '^19.1.0',
       typescript: '^5.7.3',
@@ -274,7 +274,7 @@ export function parseArgs(argv: string[]): { positionals: string[]; flags: Recor
 export async function runCreateCli(argv = process.argv.slice(2)): Promise<void> {
   const { positionals, flags } = parseArgs(argv);
   if (flags.help || positionals.length === 0) {
-    console.log('create-make-pictures (v3.0.0)\nUsage: npx create-make-pictures@latest <dir> [--space=2d|2.5d|3d] [--kit=<id>] [--style=<id>] [--lang=en|pl] [--no-install] [--force]');
+    console.log('create-make-pictures (v3.1.0)\nUsage: npx create-make-pictures@latest <dir> [--space=2d|2.5d|3d] [--kit=<id>] [--style=<id>] [--lang=en|pl] [--no-install] [--force]');
     if (!flags.help && positionals.length === 0) {
       throw new Error('Missing <project-directory>. Usage: npx create-make-pictures@latest my-films');
     }

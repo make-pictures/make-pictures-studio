@@ -54,10 +54,10 @@ test('createMakePicturesApp scaffolds a standard Remotion 4 + React 19 project w
       devDependencies: Record<string, string>;
     };
     assert.equal(pkg.scripts.studio, 'remotion studio src/index.ts');
-    assert.equal(pkg.dependencies['@make-pictures/remotion'], '^3.0.0');
+    assert.equal(pkg.dependencies['@make-pictures/remotion'], '^3.1.0');
     assert.equal(pkg.dependencies.remotion, '^4.0.545');
     assert.equal(pkg.dependencies.react, '^19.1.0');
-    assert.equal(pkg.devDependencies['@make-pictures/cli'], '^3.0.0');
+    assert.equal(pkg.devDependencies['@make-pictures/cli'], '^3.1.0');
     assert.equal('vite' in pkg.dependencies, false);
     assert.equal('vite' in pkg.devDependencies, false);
 
@@ -93,14 +93,14 @@ test('createMakePicturesApp scaffolds a standard Remotion 4 + React 19 project w
   }
 });
 
-test('create-make-pictures stays ultra-thin (< 350 LOC) with version 3.0.0 and zero bundled assets', () => {
+test('create-make-pictures stays ultra-thin (< 350 LOC) with version 3.1.0 and zero bundled assets', () => {
   const pkg = JSON.parse(
     fs.readFileSync(
       path.resolve(import.meta.dirname, '../../create-make-pictures/package.json'),
       'utf8'
     )
   ) as { version: string; files: string[] };
-  assert.equal(pkg.version, '3.0.0');
+  assert.equal(pkg.version, '3.1.0');
   assert.equal(pkg.files.includes('assets'), false);
 
   const src = fs.readFileSync(
