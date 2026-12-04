@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,10 +14,41 @@ import { runCinemaInitStage } from '../src/cinema/stages/init';
 import { runCinemaCastStage } from '../src/cinema/stages/cast';
 import { runCinemaSetStage } from '../src/cinema/stages/set';
 import { runCinemaKeyframesStage } from '../src/cinema/stages/keyframes';
+import {
+  resolveAudioCuePath,
+  runCinemaAudioStage,
+} from '../src/cinema/stages/audio';
+import { runCinemaRenderStage } from '../src/cinema/stages/render';
 import { generateReviewHtml } from '../src/cinema/stages/review-html';
 
 function createTempWorkspace(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-e2e-'));
+}
+
+function generateMockAudioFile(
+  outPath: string,
+  durationSec = 1.5,
+  freq = 440
+): void {
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  execFileSync(
+    'ffmpeg',
+    [
+      '-y',
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      `sine=frequency=${freq}:sample_rate=44100:duration=${durationSec}`,
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      '128k',
+      outPath,
+    ],
+    { stdio: 'pipe' }
+  );
 }
 
 test('cinema stages init -> cast -> set -> keyframes -> review.html work end-to-end in mock mode', async () => {
@@ -233,6 +265,79 @@ test('cinema stages init -> cast -> set -> keyframes -> review.html work end-to-
     });
     assert.equal(kfCached.generated, 0);
     assert.ok(kfCached.cached >= 3);
+
+    // 6. Generate mock audio clips matching s01.json cues, then run render --mock
+    const audioDir = path.join(tmpDir, 'public', 'audio', 'demo-film');
+    generateMockAudioFile(path.join(audioDir, 's01_01.mp3'), 2.0, 440);
+    generateMockAudioFile(path.join(audioDir, 's01_02.mp3'), 2.0, 520);
+    generateMockAudioFile(path.join(audioDir, 'lamp_click.mp3'), 0.6, 880);
+
+    const renderMock = await runCinemaRenderStage({
+      slug: 'demo-film',
+      scene: 's01',
+      cwd: tmpDir,
+      mock: true,
+      stabilizeModeOverride: 'ffmpeg',
+    });
+    assert.equal(renderMock.stage, 'render');
+    assert.equal(renderMock.generated, scene.shots.length * 2);
+    assert.equal(renderMock.cached, 0);
+
+    const sceneOutDir = path.join(outRoot, 'scenes', 's01');
+    for (const shot of scene.shots) {
+      assert.ok(
+        fs.existsSync(path.join(sceneOutDir, 'shots', `${shot.shotId}_raw.mp4`)),
+        `Expected ${shot.shotId}_raw.mp4`
+      );
+      assert.ok(
+        fs.existsSync(path.join(sceneOutDir, 'shots', `${shot.shotId}_stab.mp4`)),
+        `Expected ${shot.shotId}_stab.mp4`
+      );
+      assert.ok(
+        fs.existsSync(
+          path.join(sceneOutDir, 'shots', `${shot.shotId}_stab.stab.json`)
+        ),
+        `Expected ${shot.shotId}_stab.stab.json`
+      );
+      assert.ok(
+        fs.existsSync(
+          path.join(sceneOutDir, 'shots', `${shot.shotId}_final.mp4`)
+        ),
+        `Expected ${shot.shotId}_final.mp4`
+      );
+    }
+
+    const masterPath = path.join(sceneOutDir, 's01-master.mp4');
+    assert.ok(fs.existsSync(masterPath), 'Expected s01-master.mp4');
+    assert.ok(fs.statSync(masterPath).size > 0, 'Expected non-empty master MP4');
+
+    const updatedHtml = fs.readFileSync(reviewPath, 'utf8');
+    assert.ok(updatedHtml.includes('s01-master.mp4'));
+    assert.ok(updatedHtml.includes(`${firstShot.shotId}_final.mp4`));
+
+    // 7. Re-running render --mock should hit cache for every shot
+    const renderCached = await runCinemaRenderStage({
+      slug: 'demo-film',
+      scene: 's01',
+      cwd: tmpDir,
+      mock: true,
+      stabilizeModeOverride: 'ffmpeg',
+    });
+    assert.equal(renderCached.generated, 0);
+    assert.equal(renderCached.cached, scene.shots.length * 2);
+    assert.ok(renderCached.items.every((item) => item.action === 'cached'));
+
+    // 8. Standalone audio stage re-mixes & re-concats master
+    const audioRes = await runCinemaAudioStage({
+      slug: 'demo-film',
+      scene: 's01',
+      cwd: tmpDir,
+      mock: true,
+    });
+    assert.equal(audioRes.stage, 'audio');
+    assert.equal(audioRes.generated, scene.shots.length);
+    assert.equal(audioRes.reviewHtmlPath, reviewPath);
+    assert.ok(fs.existsSync(masterPath));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -346,6 +451,170 @@ test('keyframes stage enforces <= 14 refs cap and supports --only filtering', as
         }),
       /exceeds max 14 reference images/
     );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('resolveAudioCuePath resolves clipId and relative path cues', () => {
+  const studioDir = '/workspace/studio';
+  const publicDir = '/workspace/studio/public';
+  const slug = 'demo-film';
+
+  assert.equal(
+    resolveAudioCuePath(
+      { clipId: 'intro', offsetSec: 0, gain: 1.0 },
+      studioDir,
+      publicDir,
+      slug
+    ),
+    path.resolve(publicDir, 'audio', slug, 'intro.mp3')
+  );
+
+  assert.equal(
+    resolveAudioCuePath(
+      { clipId: 'intro.mp3', offsetSec: 0, gain: 1.0 },
+      studioDir,
+      publicDir,
+      slug
+    ),
+    path.resolve(publicDir, 'audio', slug, 'intro.mp3')
+  );
+
+  assert.equal(
+    resolveAudioCuePath(
+      { path: 'sfx/whoosh.wav', offsetSec: 0.5, gain: 0.8 },
+      studioDir,
+      publicDir,
+      slug
+    ),
+    path.resolve(studioDir, 'sfx/whoosh.wav')
+  );
+});
+
+test('audio stage handles video without audio stream (pure silence loudnorm fallback) and video fades + music + foley', async () => {
+  const tmpDir = createTempWorkspace();
+  try {
+    await runCinemaInitStage({
+      slug: 'audio-edge',
+      style: 'tactile-craft',
+      aspectRatio: '16:9',
+      lang: 'en',
+      cwd: tmpDir,
+    });
+
+    const prodDir = path.join(tmpDir, 'src', 'videos', 'audio-edge');
+    const sceneOutDir = path.join(
+      tmpDir,
+      'out',
+      'cinema',
+      'audio-edge',
+      'scenes',
+      's01'
+    );
+    const shotsDir = path.join(sceneOutDir, 'shots');
+    fs.mkdirSync(shotsDir, { recursive: true });
+
+    // Create a silent video with NO audio stream for s01_01
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=#141b28:s=320x180:r=24:d=3',
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        '-an',
+        path.join(shotsDir, 's01_01_stab.mp4'),
+      ],
+      { stdio: 'pipe' }
+    );
+
+    // Create a video WITH audio stream for s01_02
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=#1c273b:s=320x180:r=24:d=3',
+        '-f',
+        'lavfi',
+        '-i',
+        'sine=frequency=330:sample_rate=44100:duration=3',
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'aac',
+        '-shortest',
+        path.join(shotsDir, 's01_02_stab.mp4'),
+      ],
+      { stdio: 'pipe' }
+    );
+
+    const musicPath = path.join(
+      tmpDir,
+      'public',
+      'audio',
+      'audio-edge',
+      'score.mp3'
+    );
+    generateMockAudioFile(musicPath, 10.0, 220);
+
+    // Update s01.json:
+    // - s01_01: no audio cues, useSceneMusic: false (triggers anullsrc + silence loudnorm fallback)
+    // - s01_02: scene music + keepOmniFoley + videoFadeInSec + videoFadeOutSec
+    const scenePath = path.join(prodDir, 'scenes', 's01.json');
+    const sceneJson = JSON.parse(fs.readFileSync(scenePath, 'utf8')) as {
+      music?: unknown;
+      shots: Array<Record<string, unknown>>;
+    };
+    sceneJson.music = {
+      clipId: 'score',
+      baseVolume: 0.2,
+      duckedVolume: 0.08,
+      fadeInSec: 0.2,
+      fadeOutSec: 0.3,
+    };
+    sceneJson.shots[0].durationSec = 3;
+    sceneJson.shots[0].audioA2 = {
+      voiceovers: [],
+      sfx: [],
+      useSceneMusic: false,
+    };
+    sceneJson.shots[1].durationSec = 3;
+    sceneJson.shots[1].videoFadeInSec = 0.25;
+    sceneJson.shots[1].videoFadeOutSec = 0.25;
+    sceneJson.shots[1].audioA2 = {
+      voiceovers: [],
+      sfx: [],
+      useSceneMusic: true,
+      musicFadeOutSec: 0.3,
+      keepOmniFoley: { startSec: 0.2, endSec: 2.0, gain: 0.6 },
+    };
+    fs.writeFileSync(scenePath, JSON.stringify(sceneJson, null, 2), 'utf8');
+
+    const audioRes = await runCinemaAudioStage({
+      slug: 'audio-edge',
+      scene: 's01',
+      cwd: tmpDir,
+      mock: true,
+    });
+    assert.equal(audioRes.generated, 2);
+    assert.ok(fs.existsSync(path.join(shotsDir, 's01_01_final.mp4')));
+    assert.ok(fs.existsSync(path.join(shotsDir, 's01_02_final.mp4')));
+    assert.ok(fs.existsSync(path.join(sceneOutDir, 's01-master.mp4')));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
