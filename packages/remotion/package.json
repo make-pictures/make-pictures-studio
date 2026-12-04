@@ -137,6 +137,11 @@
       "types": "./dist/kits/tactile-3d/index.d.ts",
       "import": "./dist/kits/tactile-3d/index.mjs",
       "require": "./dist/kits/tactile-3d/index.cjs"
+    },
+    "./kits/cinema": {
+      "types": "./dist/kits/cinema/index.d.ts",
+      "import": "./dist/kits/cinema/index.mjs",
+      "require": "./dist/kits/cinema/index.cjs"
     }
   },
   "peerDependencies": {

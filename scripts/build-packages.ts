@@ -36,6 +36,7 @@ const KNOWN_KIT_SUBPATHS = [
   'paper-diorama-3d',
   'isometric-3d',
   'tactile-3d',
+  'cinema',
 ] as const;
 
 function mapOtherPackageToPublicSpecifier(
@@ -640,6 +641,11 @@ async function main(): Promise<void> {
         {
           outSubpath: 'kits/tactile-3d/index',
           srcRelPath: 'src/kits/tactile-3d/index.ts',
+          platform: 'browser',
+        },
+        {
+          outSubpath: 'kits/cinema/index',
+          srcRelPath: 'src/kits/cinema/index.ts',
           platform: 'browser',
         },
       ],
