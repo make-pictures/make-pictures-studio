@@ -657,6 +657,26 @@ async function main(): Promise<void> {
           throw new Error(`Missing canonical root skills directory: ${skillsSrc}`);
         }
         copyDirRecursive(skillsSrc, skillsDest);
+
+        const stabilizerSrc = path.join(
+          pkgDir,
+          'src',
+          'cinema',
+          'stabilize_cinema_shot.py'
+        );
+        if (!fs.existsSync(stabilizerSrc)) {
+          throw new Error(
+            `Missing canonical cinema stabilizer script: ${stabilizerSrc}`
+          );
+        }
+        const stabilizerDestDir = path.join(assetsRoot, 'cinema');
+        fs.mkdirSync(stabilizerDestDir, { recursive: true });
+        const stabilizerDest = path.join(
+          stabilizerDestDir,
+          'stabilize_cinema_shot.py'
+        );
+        fs.copyFileSync(stabilizerSrc, stabilizerDest);
+        fs.chmodSync(stabilizerDest, 0o755);
       },
     },
     {

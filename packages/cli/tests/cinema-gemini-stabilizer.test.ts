@@ -15,6 +15,11 @@ import {
   type FetchLike,
 } from '../src/cinema/gemini-client';
 import { getMetaPath, readInteractionId } from '../src/cinema/cache';
+import {
+  hasUvBinary,
+  resolveStabilizerScriptPath,
+  stabilizeShot,
+} from '../src/cinema/stabilizer';
 import { NO_RASTER_TEXT_GUARD_CLAUSE } from '../src/commands/generate-image';
 
 test('sanitizeSecretText redacts GEMINI_API_KEY, AIza, AQ, and query params', () => {
@@ -497,6 +502,138 @@ test('writeMetaFile recursively sanitizes secrets inside .meta.json payloads', a
     assert.ok(!rawMeta.includes('leak123'));
     assert.ok(!rawMeta.includes('AIzaSyDummyKey12345678901234567890'));
     assert.ok(rawMeta.includes('[REDACTED_KEY]'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('resolveStabilizerScriptPath resolves to existing stabilize_cinema_shot.py and dry-run emits v3 plan JSON', () => {
+  const scriptPath = resolveStabilizerScriptPath();
+  assert.ok(scriptPath.endsWith('stabilize_cinema_shot.py'));
+  assert.ok(fs.existsSync(scriptPath));
+  assert.equal(typeof hasUvBinary(), 'boolean');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-stab-dry-'));
+  try {
+    const mockMp4 = path.join(dir, 'raw.mp4');
+    const outMp4 = path.join(dir, 'stab.mp4');
+    generateMockMp4(mockMp4, 3, '16:9');
+
+    const stdout = execFileSync(
+      'python3',
+      [
+        scriptPath,
+        '--in',
+        mockMp4,
+        '--out',
+        outMp4,
+        '--deboil',
+        'mild',
+        '--dry-run',
+      ],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    const plan = JSON.parse(stdout) as Record<string, unknown>;
+    assert.equal(plan.version, 'v3');
+    assert.equal(plan.deboil, 'mild');
+    assert.equal(plan.backend, 'opencv_v3');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('stabilizeShot ffmpeg fallback produces valid MP4 and writes .stab.json audit', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-stab-ffmpeg-'));
+  try {
+    const mockMp4 = path.join(dir, 'raw.mp4');
+    const stabMp4 = path.join(dir, 'stab.mp4');
+    const auditJsonPath = path.join(dir, 'stab.stab.json');
+    generateMockMp4(mockMp4, 3, '16:9');
+
+    const summary = stabilizeShot({
+      inPath: mockMp4,
+      outPath: stabMp4,
+      auditJsonPath,
+      mode: 'ffmpeg',
+      deboil: 'mild',
+    });
+
+    assert.equal(summary.backend, 'ffmpeg_fallback');
+    assert.equal(summary.deboil, 'mild');
+    assert.equal(summary.version, 'v3');
+    assert.ok(fs.existsSync(stabMp4) && fs.statSync(stabMp4).size > 1000);
+    assert.ok(fs.existsSync(auditJsonPath));
+
+    const audit = JSON.parse(
+      fs.readFileSync(auditJsonPath, 'utf8')
+    ) as Record<string, unknown>;
+    assert.equal(audit.backend, 'ffmpeg_fallback');
+    assert.equal(audit.deboil, 'mild');
+    assert.equal(audit.version, 'v3');
+
+    // Verify valid MP4 via ffprobe
+    const probe = JSON.parse(
+      execFileSync(
+        'ffprobe',
+        [
+          '-v',
+          'error',
+          '-show_streams',
+          '-of',
+          'json',
+          stabMp4,
+        ],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+      )
+    ) as { streams?: Array<{ codec_type?: string }> };
+    assert.ok(
+      probe.streams?.some((s) => s.codec_type === 'video'),
+      'expected video stream in stabilized MP4'
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('stabilizeShot handles enabled=false bypass and throws actionable error for mode=opencv without uv', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-stab-opts-'));
+  try {
+    const mockMp4 = path.join(dir, 'raw.mp4');
+    const bypassMp4 = path.join(dir, 'bypass.mp4');
+    const bypassAudit = path.join(dir, 'bypass.stab.json');
+    generateMockMp4(mockMp4, 3, '16:9');
+
+    const bypassSummary = stabilizeShot({
+      inPath: mockMp4,
+      outPath: bypassMp4,
+      auditJsonPath: bypassAudit,
+      enabled: false,
+    });
+
+    assert.equal(bypassSummary.backend, 'bypass');
+    assert.equal(bypassSummary.enabled, false);
+    assert.ok(fs.existsSync(bypassMp4));
+    assert.equal(
+      fs.statSync(bypassMp4).size,
+      fs.statSync(mockMp4).size
+    );
+    const written = JSON.parse(
+      fs.readFileSync(bypassAudit, 'utf8')
+    ) as Record<string, unknown>;
+    assert.equal(written.backend, 'bypass');
+    assert.equal(written.enabled, false);
+
+    assert.throws(
+      () =>
+        stabilizeShot({
+          inPath: mockMp4,
+          outPath: path.join(dir, 'opencv.mp4'),
+          mode: 'opencv',
+          deboil: 'mild',
+          hasUv: () => false,
+        }),
+      /uv is required for stabilize\.mode="opencv"/
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
