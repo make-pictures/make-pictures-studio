@@ -594,13 +594,7 @@ const Tactile3DShowcaseScene: React.FC<Tactile3DShowcaseProps> = ({
 
   return (
     <>
-      <DirectorCamera3D
-        anchors={ANCHORS}
-        shots={SHOTS}
-        handheldIntensity={0.01}
-        impulses={IMPULSES}
-        seed={7}
-      />
+      <DirectorCamera3D evaluatedPose={state.cameraPose} />
 
       <DaylightArcRig3D
         timeOfDay={state.timeOfDay}

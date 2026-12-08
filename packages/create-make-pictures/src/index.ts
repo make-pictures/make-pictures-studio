@@ -71,7 +71,27 @@ function mergeGitignore(targetDir: string): void {
   }
 }
 
+function readOwnPackageVersion(): string {
+  try {
+    const dir =
+      typeof __dirname === 'string'
+        ? __dirname
+        : path.dirname(fileURLToPath(import.meta.url));
+    const pkgPath = path.resolve(dir, '..', 'package.json');
+    const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
+      version?: string;
+    };
+    if (typeof parsed.version === 'string' && parsed.version.trim()) {
+      return parsed.version.trim();
+    }
+  } catch {
+    // fallback below
+  }
+  return '3.1.0';
+}
+
 function buildPackageJson(name: string): Record<string, unknown> {
+  const pkgVersion = readOwnPackageVersion();
   return {
     name,
     version: '0.1.0',
@@ -90,21 +110,18 @@ function buildPackageJson(name: string): Record<string, unknown> {
       typecheck: 'tsc --noEmit',
     },
     dependencies: {
-      '@make-pictures/remotion': '^3.1.0',
+      '@make-pictures/remotion': `^${pkgVersion}`,
       '@remotion/bundler': '^4.0.545',
       '@remotion/cli': '^4.0.545',
-      '@remotion/google-fonts': '^4.0.545',
       '@remotion/media-utils': '^4.0.545',
       '@remotion/renderer': '^4.0.545',
-      '@remotion/zod-types': '^4.0.545',
-      'lucide-react': '^0.475.0',
       react: '^19.1.0',
       'react-dom': '^19.1.0',
       remotion: '^4.0.545',
       zod: '^3.24.2',
     },
     devDependencies: {
-      '@make-pictures/cli': '^3.1.0',
+      '@make-pictures/cli': `^${pkgVersion}`,
       '@types/react': '^19.1.0',
       '@types/react-dom': '^19.1.0',
       typescript: '^5.7.3',
@@ -210,7 +227,7 @@ export async function createMakePicturesApp(
   const defaultVoiceId = lang === 'pl' ? 'C8ZVSJxcymeT86xT429O' : 'TX3LPaxmHKxFdv7VOQHJ';
   fs.writeFileSync(
     path.join(targetDir, '.env.example'),
-    `ELEVENLABS_API_KEY=your_elevenlabs_api_key_here\nELEVENLABS_VOICE_ID=${defaultVoiceId}\nELEVENLABS_MODEL_ID=eleven_v4\n`,
+    `ELEVENLABS_API_KEY=your_elevenlabs_api_key_here\nELEVENLABS_VOICE_ID=${defaultVoiceId}\nELEVENLABS_MODEL_ID=eleven_v4\nGEMINI_API_KEY=your_gemini_api_key_here\n`,
     'utf8'
   );
   mergeGitignore(targetDir);
@@ -218,7 +235,8 @@ export async function createMakePicturesApp(
   if (options.install !== false) {
     const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
     const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-    const res = spawnSync(npmCmd, ['install'], { cwd: targetDir, stdio: 'inherit' });
+    const shell = process.platform === 'win32';
+    const res = spawnSync(npmCmd, ['install'], { cwd: targetDir, stdio: 'inherit', shell });
     if (res.status !== 0) {
       throw new Error(`npm install exited with status ${res.status ?? 1}. Re-run \`npm install\` inside ${targetDir}.`);
     }
@@ -226,7 +244,7 @@ export async function createMakePicturesApp(
     if (effectiveSpace) initArgs.push(`--space=${effectiveSpace}`);
     if (options.kit) initArgs.push(`--kit=${options.kit}`);
     if (options.style) initArgs.push(`--style=${options.style}`);
-    const initRes = spawnSync(npxCmd, initArgs, { cwd: targetDir, stdio: 'inherit' });
+    const initRes = spawnSync(npxCmd, initArgs, { cwd: targetDir, stdio: 'inherit', shell });
     if (initRes.status !== 0) {
       throw new Error(
         `\`npx make-pictures init\` exited with status ${initRes.status ?? 1}. Re-run \`npx make-pictures init --lang=${lang}\` inside ${targetDir}.`
@@ -274,22 +292,34 @@ export function parseArgs(argv: string[]): { positionals: string[]; flags: Recor
 export async function runCreateCli(argv = process.argv.slice(2)): Promise<void> {
   const { positionals, flags } = parseArgs(argv);
   if (flags.help || positionals.length === 0) {
-    console.log('create-make-pictures (v3.1.0)\nUsage: npx create-make-pictures@latest <dir> [--space=2d|2.5d|3d] [--kit=<id>] [--style=<id>] [--lang=en|pl] [--no-install] [--force]');
+    console.log(`create-make-pictures (v${readOwnPackageVersion()})\nUsage: npx create-make-pictures@latest <dir> [--space=2d|2.5d|3d] [--kit=<id>] [--style=<id>] [--lang=en|pl] [--no-install] [--force]`);
     if (!flags.help && positionals.length === 0) {
       throw new Error('Missing <project-directory>. Usage: npx create-make-pictures@latest my-films');
     }
     return;
   }
-  const space = typeof flags.space === 'string' ? (flags.space.trim().toLowerCase() as StarterSpace) : undefined;
-  const kit = typeof flags.kit === 'string' ? (flags.kit.trim() as StarterKitId) : undefined;
-  const style = typeof flags.style === 'string' ? flags.style.trim() : undefined;
+  const readValueFlag = (name: string): string | undefined => {
+    const raw = flags[name];
+    if (raw === undefined) return undefined;
+    if (typeof raw !== 'string' || !raw.trim()) {
+      throw new Error(`Flag --${name} requires a value (e.g. --${name}=...).`);
+    }
+    return raw.trim();
+  };
+  const space = readValueFlag('space')?.toLowerCase() as StarterSpace | undefined;
+  const kit = readValueFlag('kit') as StarterKitId | undefined;
+  const style = readValueFlag('style');
+  const rawLang = readValueFlag('lang')?.toLowerCase();
+  if (rawLang !== undefined && rawLang !== 'pl' && rawLang !== 'en') {
+    throw new Error(`Invalid --lang "${rawLang}". Expected: en or pl.`);
+  }
 
   await createMakePicturesApp({
     targetDir: positionals[0]!,
     space,
     kit,
     style,
-    lang: flags.lang === 'pl' ? 'pl' : 'en',
+    lang: rawLang ?? 'en',
     install: !Boolean(flags['no-install']),
     force: Boolean(flags.force),
   });

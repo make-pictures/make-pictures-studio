@@ -11,7 +11,6 @@ import {
   type EulerOrder3D,
 } from '../../remotion/src/kinematics';
 import * as tactile3d from '../../remotion/src/kits/tactile-3d';
-import * as kitsRoot from '../../remotion/src/kits';
 import {
   buildSheetGeometry,
   computeGridAtlasUvRect,
@@ -347,12 +346,13 @@ test('buildSyncIblEnvironmentScene builds offline emissive lightformer meshes an
   dispose();
 });
 
-test('SyncStudioIbl3D uses synchronous PMREMGenerator with zero remote HDR URLs and exports from kits root', () => {
+test('SyncStudioIbl3D uses synchronous PMREMGenerator with zero remote HDR URLs and exports from tactile-3d', () => {
   assert.equal(typeof SyncStudioIbl3D, 'function');
   assert.equal(tactile3d.SyncStudioIbl3D, SyncStudioIbl3D);
-  assert.equal(kitsRoot.SyncStudioIbl3D, SyncStudioIbl3D);
-  assert.equal(kitsRoot.DeformableSheet3D, tactile3d.DeformableSheet3D);
-  assert.equal(kitsRoot.ScreenGlassLayer3D, tactile3d.ScreenGlassLayer3D);
+  assert.equal(typeof tactile3d.DeformableSheet3D, 'function');
+  assert.equal(typeof tactile3d.ScreenGlassLayer3D, 'function');
+  assert.equal(typeof tactile3d.StagePostProcessing3D, 'function');
+  assert.equal(typeof tactile3d.ContactShadowDisc3D, 'function');
 
   const iblSrc = fs.readFileSync(
     path.resolve(__dirname, '../../remotion/src/kits/tactile-3d/SyncStudioIbl3D.tsx'),
@@ -641,20 +641,14 @@ test('evaluateTimeOfDayLighting computes deterministic tri-stop progression and 
   );
 });
 
-test('DaylightArcRig3D and new tactile-3d exports obey Clean Frame 0, SyncStudioIbl3D composition, and root re-exports', () => {
+test('DaylightArcRig3D and tactile-3d exports obey Clean Frame 0 and SyncStudioIbl3D composition', () => {
   assert.equal(typeof DaylightArcRig3D, 'function');
   assert.equal(tactile3d.DaylightArcRig3D, DaylightArcRig3D);
-  assert.equal(kitsRoot.DaylightArcRig3D, DaylightArcRig3D);
   assert.equal(tactile3d.evaluateTimeOfDayLighting, evaluateTimeOfDayLighting);
-  assert.equal(kitsRoot.evaluateTimeOfDayLighting, evaluateTimeOfDayLighting);
   assert.equal(tactile3d.getProceduralPbrMaps, getProceduralPbrMaps);
-  assert.equal(kitsRoot.getProceduralPbrMaps, getProceduralPbrMaps);
   assert.equal(tactile3d.disposeProceduralPbrMaps, disposeProceduralPbrMaps);
-  assert.equal(kitsRoot.disposeProceduralPbrMaps, disposeProceduralPbrMaps);
   assert.equal(tactile3d.SHEET_MATERIAL_FINISHES, SHEET_MATERIAL_FINISHES);
-  assert.equal(kitsRoot.SHEET_MATERIAL_FINISHES, SHEET_MATERIAL_FINISHES);
   assert.equal(tactile3d.resolveSheetFinishProfile, resolveSheetFinishProfile);
-  assert.equal(kitsRoot.resolveSheetFinishProfile, resolveSheetFinishProfile);
 
   const rigSrc = fs.readFileSync(
     path.resolve(__dirname, '../../remotion/src/kits/tactile-3d/DaylightArcRig3D.tsx'),

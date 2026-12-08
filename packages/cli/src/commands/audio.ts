@@ -31,7 +31,6 @@ import {
   type GeneratedMusicMetadata,
 } from '../audio/generate-music';
 import {
-  ensureBaselineStudioAssets,
   generateSfxAsset,
   type GeneratedSfxMetadata,
 } from '../audio/generate-sfx';
@@ -1051,7 +1050,6 @@ function getAudioManifestSearchRoots(
   return [
     path.resolve(studioDir, videosDirRel),
     path.join(studioDir, 'examples'),
-    path.join(studioDir, 'productions'),
   ];
 }
 
@@ -1617,8 +1615,9 @@ export async function runSfxShortcutCommand(params: {
   }
 
   if (!params.prompt && !params.fallbackPreset) {
-    ensureBaselineStudioAssets(studioDir);
-    return;
+    throw new Error(
+      'Missing SFX prompt or --production=<slug>. Usage: make-pictures sfx "<prompt>" [--id=<name>] [--production=<slug>] [--duration=1.0]'
+    );
   }
 
   const safeProdSlug = params.productionSlug

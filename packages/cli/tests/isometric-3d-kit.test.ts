@@ -12,11 +12,8 @@ import {
   StyleProvider,
 } from '../../remotion/src/index';
 import { evaluateDirectorCamera3D } from '../../remotion/src/camera';
-import * as kitsRoot from '../../remotion/src/kits/index';
 import {
   IsometricStage3D,
-  IsometricStudioEnvironment,
-  Stylized3DCharacter,
   computeIsometricLightRig,
   resolveIsometricCharacterMaterial,
   resolveIsometricLightRig,
@@ -31,22 +28,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test('resolveIsometricMaterialPreset, resolveIsometricMaterialTokens, and computeIsometricLightRig map all 10 styles deterministically without WebGL', () => {
   assert.equal(typeof IsometricStage3D, 'function');
-  assert.equal(typeof Stylized3DCharacter, 'function');
-  assert.equal(typeof IsometricStudioEnvironment, 'function');
-  assert.equal(
-    kitsRoot.resolveIsometricMaterialPreset,
-    resolveIsometricMaterialPreset
-  );
-  assert.equal(
-    kitsRoot.resolveIsometricMaterialTokens,
-    resolveIsometricMaterialTokens
-  );
-  assert.equal(kitsRoot.computeIsometricLightRig, computeIsometricLightRig);
-  assert.equal(
-    kitsRoot.resolveIsometricCharacterMaterial,
-    resolveIsometricCharacterMaterial
-  );
-  assert.equal(kitsRoot.resolveIsometricLightRig, resolveIsometricLightRig);
   assert.equal(
     resolveIsometricCharacterMaterial,
     resolveIsometricMaterialTokens
@@ -186,7 +167,7 @@ test('resolveIsometricMaterialPreset, resolveIsometricMaterialTokens, and comput
   assert.equal(darkroomRig.enableBeamsByDefault, true);
 });
 
-test('IsometricStage3D and Stylized3DCharacter enforce Clean Frame 0 at runtime and obey maquette craft & frequency invariants', () => {
+test('IsometricStage3D enforces Clean Frame 0 at runtime and obeys maquette craft invariants', () => {
   const matSrc = fs.readFileSync(
     path.resolve(
       __dirname,
@@ -198,13 +179,6 @@ test('IsometricStage3D and Stylized3DCharacter enforce Clean Frame 0 at runtime 
     path.resolve(__dirname, '../../remotion/src/kits/isometric-3d/IsometricStage3D.tsx'),
     'utf8'
   );
-  const charSrc = fs.readFileSync(
-    path.resolve(
-      __dirname,
-      '../../remotion/src/kits/isometric-3d/Stylized3DCharacter.tsx'
-    ),
-    'utf8'
-  );
 
   // Pure resolver module must not import three or R3F
   assert.doesNotMatch(matSrc, /from\s+['"]three['"]|@react-three\/fiber/);
@@ -212,7 +186,6 @@ test('IsometricStage3D and Stylized3DCharacter enforce Clean Frame 0 at runtime 
   for (const [name, src] of [
     ['isometricMaterials.ts', matSrc],
     ['IsometricStage3D.tsx', stageSrc],
-    ['Stylized3DCharacter.tsx', charSrc],
   ] as const) {
     assert.doesNotMatch(
       src,
@@ -226,31 +199,15 @@ test('IsometricStage3D and Stylized3DCharacter enforce Clean Frame 0 at runtime 
     );
   }
 
-  // Clean Frame 0 guards in source
+  // Clean Frame 0 guard in source
   assert.match(stageSrc, /frame\s*<=\s*0/);
-  assert.match(charSrc, /frame\s*<=\s*0/);
-  assert.match(charSrc, /Math\.max\(2,\s*enterFrame\)/);
-  assert.match(charSrc, /talkBounce\s*=\s*0/);
 
-  // Runtime Clean Frame 0 check (even if enterFrame=0 is passed, frame 0 and frame 1 render zero 3D nodes)
+  // Runtime Clean Frame 0 check
   const FrameZeroProbe: React.FC = () =>
     React.createElement(
       StyleProvider,
       { style: 'editorial-press', renderBackdrop: false },
-      React.createElement(
-        IsometricStage3D,
-        { radius: 5.4 },
-        React.createElement(Stylized3DCharacter, {
-          position: [0, 0, 0],
-          rotationY: 0,
-          primaryColor: '#C83E2B',
-          accentColor: '#1D4ED8',
-          speechEnergy: 0.5,
-          speakingWeight: 1,
-          gestureWeights: {},
-          enterFrame: 0,
-        })
-      )
+      React.createElement(IsometricStage3D, { radius: 5.4 })
     );
 
   const stageF0 = renderToStaticMarkup(
@@ -265,59 +222,12 @@ test('IsometricStage3D and Stylized3DCharacter enforce Clean Frame 0 at runtime 
   );
   assert.doesNotMatch(stageF0, /isometric-stage-3d|<group|<mesh/);
 
-  const CharEarlyProbe: React.FC = () =>
-    React.createElement(
-      StyleProvider,
-      { style: 'editorial-press', renderBackdrop: false },
-      React.createElement(Stylized3DCharacter, {
-        position: [0, 0, 0],
-        rotationY: 0,
-        primaryColor: '#C83E2B',
-        accentColor: '#1D4ED8',
-        speechEnergy: 0.5,
-        speakingWeight: 1,
-        gestureWeights: {},
-        enterFrame: 0,
-      })
-    );
-  const charF1 = renderToStaticMarkup(
-    React.createElement(Thumbnail, {
-      component: CharEarlyProbe,
-      compositionWidth: 1920,
-      compositionHeight: 1080,
-      durationInFrames: 60,
-      fps: 60,
-      frameToDisplay: 1,
-    })
-  );
-  assert.doesNotMatch(charF1, /<group|<mesh/);
-  assert.doesNotMatch(charSrc, /sphereGeometry/);
-
   // Stage uses computeIsometricLightRig, 24 degree ticks, ContactShadowDisc3D, and StagePostProcessing3D exponential fog
   assert.match(stageSrc, /computeIsometricLightRig/);
   assert.match(stageSrc, /ContactShadowDisc3D/);
   assert.match(stageSrc, /StagePostProcessing3D/);
   assert.match(stageSrc, /length:\s*24/);
   assert.match(stageSrc, /fogDensity/);
-
-  // Character uses useStudioStyle, resolveIsometricMaterialTokens, and ContactShadowDisc3D; zero hardcoded toy-robot plastic hexes, globes, or ear muffs
-  assert.match(charSrc, /useStudioStyle/);
-  assert.match(charSrc, /resolveIsometricMaterialTokens/);
-  assert.match(charSrc, /ContactShadowDisc3D/);
-  assert.doesNotMatch(charSrc, /#1E293B|#334155|#090D16|#F8FAFC|#E2E8F0/i);
-  assert.doesNotMatch(charSrc, /color="#FFFFFF"/i);
-
-  // Verify all sin/cos frame frequencies in Stylized3DCharacter stay strictly within [0.03, 0.055]
-  const freqMatches = [...charSrc.matchAll(/frame\s*\*\s*(\d*\.?\d+)/g)].map(
-    (m) => Number(m[1])
-  );
-  assert.ok(freqMatches.length >= 4);
-  for (const freq of freqMatches) {
-    assert.ok(
-      freq >= 0.03 && freq <= 0.055,
-      `Expected character frequency ${freq} to stay in [0.03, 0.055]`
-    );
-  }
 });
 
 test('evaluateDirectorCamera3D frames 2.45m Stylized3DCharacter dialogue strictly inside 9:16 Golden Safe Box', () => {

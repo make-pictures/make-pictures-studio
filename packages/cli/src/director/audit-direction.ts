@@ -1295,6 +1295,8 @@ export function auditCompositionDirection(
             : null;
 
       const lastSeg = sceneTimeline[sceneTimeline.length - 1]!;
+      const hasKnownTotalDuration =
+        typeof durationInFrames === 'number' || nominalBoundaries !== null;
       const fallbackTotal = lastSeg.fromFrame + lastSeg.durationInFrames;
       const resolvedTotalFrames = durationInFrames ?? fallbackTotal;
 
@@ -1375,7 +1377,10 @@ export function auditCompositionDirection(
                   message: `Scene "${seg.sceneId}" starts voiceover after only ${preFrames} frames (${(preFrames / fps).toFixed(2)}s < ${minPreSettleFrames}f / 0.60s minimum pre-speech settle; target ~42f / 0.70s).`,
                 });
               }
-              if (postFrames < requiredPostFrames) {
+              if (
+                (!isFinalScene || hasKnownTotalDuration) &&
+                postFrames < requiredPostFrames
+              ) {
                 violations.push({
                   code: 'INSUFFICIENT_BREATHING_ROOM',
                   rule: 'SCENE_BREATHING_ROOM',
@@ -1383,7 +1388,7 @@ export function auditCompositionDirection(
                   message: `Scene "${seg.sceneId}" leaves only ${postFrames} frames (${(postFrames / fps).toFixed(2)}s) of ${isFinalScene ? 'final-scene outro' : 'post-speech'} hold (< ${requiredPostFrames}f / ${(requiredPostFrames / fps).toFixed(2)}s minimum). Increase scene duration or shorten narration.`,
                 });
               }
-            } else {
+            } else if (!isFinalScene || hasKnownTotalDuration) {
               const totalRequiredBreathing =
                 minPreSettleFrames + requiredPostFrames;
               const breathingFrames = visualSpanFrames - spokenFrames;

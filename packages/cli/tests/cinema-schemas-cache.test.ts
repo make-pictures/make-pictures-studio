@@ -7,13 +7,21 @@ import {
   AspectRatioSchema,
   CinemaProjectConfigSchema,
   CinemaSceneSchema,
+  DEFAULT_GEMINI_IMAGE_MODEL,
+  ImageAspectRatioSchema,
+  ImageBackgroundSchema,
+  ImageThinkingLevelSchema,
+  KeyframeSizeSchema,
+  SceneMusicSchema,
   SetBibleSchema,
   CastBibleSchema,
   AudioCueRefSchema,
   StabilizeConfigSchema,
   DEPRECATED_OMNI_TAG_RE,
+  MAX_IMAGE_REFS,
   MAX_NB21_REFS,
   MAX_OMNI_IMAGES,
+  isCropCameraAngle,
   resolveStylePrompt,
   buildStateInstructions,
 } from '../src/cinema/schemas';
@@ -97,16 +105,26 @@ test('SetBibleSchema & CastBibleSchema parse valid manifests and buildStateInstr
   );
 
   const cast = CastBibleSchema.parse({
+    transparent: true,
     characters: [
-      { id: 'hero', name: 'Hero', prompt: 'Young traveler in blue coat.' },
+      {
+        id: 'hero',
+        name: 'Hero',
+        prompt: 'Young traveler in blue coat.',
+        transparent: true,
+      },
     ],
   });
   assert.equal(cast.characters.length, 1);
+  assert.equal(cast.transparent, true);
+  assert.equal(cast.characters[0]?.transparent, true);
 });
 
 test('CinemaShotSchema & CinemaProjectConfigSchema enforce limits and defaults', () => {
+  assert.equal(MAX_IMAGE_REFS, 14);
   assert.equal(MAX_NB21_REFS, 14);
   assert.equal(MAX_OMNI_IMAGES, 6);
+  assert.equal(DEFAULT_GEMINI_IMAGE_MODEL, 'gemini-nano-banana-3');
   assert.ok(DEPRECATED_OMNI_TAG_RE.test('<FIRST_FRAME>'));
   assert.ok(DEPRECATED_OMNI_TAG_RE.test('<LAST_FRAME>'));
   assert.ok(DEPRECATED_OMNI_TAG_RE.test('<IMAGE_REF_1>'));
@@ -116,13 +134,22 @@ test('CinemaShotSchema & CinemaProjectConfigSchema enforce limits and defaults',
   assert.equal(AspectRatioSchema.parse('9:16'), '9:16');
   assert.equal(AspectRatioSchema.safeParse('4:3').success, false);
 
+  // Nano Banana 3 extended image aspect ratios, sizes (including 8K), background & thinking
+  for (const ratio of ['1:1', '4:1', '8:1', '1:4', '1:8', '21:9', '16:9', '9:16']) {
+    assert.equal(ImageAspectRatioSchema.parse(ratio), ratio);
+  }
+  assert.equal(KeyframeSizeSchema.parse('8K'), '8K');
+  assert.equal(KeyframeSizeSchema.safeParse('0.5K').success, false);
+  assert.equal(ImageBackgroundSchema.parse('transparent'), 'transparent');
+  assert.equal(ImageThinkingLevelSchema.parse('medium'), 'medium');
+
   const cfg = CinemaProjectConfigSchema.parse({
     slug: 'demo-film',
     title: 'Demo Film',
   });
   assert.equal(cfg.aspectRatio, '16:9');
   assert.equal(cfg.lang, 'en');
-  assert.equal(cfg.keyframeModel, 'gemini-nano-banana-2.1');
+  assert.equal(cfg.keyframeModel, 'gemini-nano-banana-3');
   assert.equal(cfg.videoModel, 'gemini-omni-1.2-flash');
   assert.equal(cfg.keyframeSize, '2K');
   assert.equal(cfg.videoResolution, '1080p');
@@ -130,7 +157,106 @@ test('CinemaShotSchema & CinemaProjectConfigSchema enforce limits and defaults',
   const stab = StabilizeConfigSchema.parse({});
   assert.equal(stab.enabled, true);
   assert.equal(stab.mode, 'auto');
+  assert.equal(stab.cameraMode, undefined);
+  assert.equal(stab.bgFreeze, 1.0);
+  assert.equal(stab.mcDeboil, 'on');
   assert.equal(stab.deboil, 'mild');
+
+  const stabV4 = StabilizeConfigSchema.parse({
+    enabled: true,
+    mode: 'opencv',
+    cameraMode: 'static',
+    bgFreeze: 0.65,
+    mcDeboil: 'off',
+    deboil: 'medium',
+    lockRois: [[712, 200, 95, 142]],
+    lockRoiSource: 'out/cinema/s01/shots/s01_01_raw.mp4',
+  });
+  assert.equal(stabV4.cameraMode, 'static');
+  assert.equal(stabV4.bgFreeze, 0.65);
+  assert.equal(stabV4.mcDeboil, 'off');
+  assert.deepEqual(stabV4.lockRois, [[712, 200, 95, 142]]);
+
+  assert.equal(
+    StabilizeConfigSchema.safeParse({ bgFreeze: 1.5 }).success,
+    false
+  );
+  assert.equal(
+    StabilizeConfigSchema.safeParse({ lockRois: [[10, 20, 0, 50]] }).success,
+    false
+  );
+
+  // SceneMusic loop defaults to true
+  const music = SceneMusicSchema.parse({ clipId: 'theme' });
+  assert.equal(music.loop, true);
+
+  // SetBible masterSize + optical crop angle (with optional NB3 upscale) + bounds validation
+  const setWithCrop = SetBibleSchema.parse({
+    locationId: 'cottage',
+    masterSize: '8K',
+    topologyPrompt: 'Room.',
+    cameraAngles: {
+      wide: { prompt: 'Wide 28mm.' },
+      clock_50mm: {
+        cropFrom: 'master_wide',
+        crop: { x: 0.05, y: 0.05, w: 0.55, h: 0.55 },
+        upscale: '4K',
+      },
+    },
+  });
+  assert.equal(setWithCrop.masterSize, '8K');
+  assert.equal(isCropCameraAngle(setWithCrop.cameraAngles.wide), false);
+  assert.equal(isCropCameraAngle(setWithCrop.cameraAngles.clock_50mm), true);
+  if (isCropCameraAngle(setWithCrop.cameraAngles.clock_50mm)) {
+    assert.equal(setWithCrop.cameraAngles.clock_50mm.upscale, '4K');
+  }
+
+  assert.equal(
+    SetBibleSchema.safeParse({
+      locationId: 'cottage',
+      topologyPrompt: 'Room.',
+      cameraAngles: {
+        bad_crop: {
+          cropFrom: 'master_wide',
+          crop: { x: 0.7, y: 0.0, w: 0.5, h: 0.5 },
+        },
+      },
+    }).success,
+    false
+  );
+
+  // startFromKeyframe permits omitting startPrompt; omitting both fails
+  const anchoredShot = CinemaSceneSchema.safeParse({
+    sceneId: 'S01',
+    locationSet: 'main',
+    shots: [
+      {
+        shotId: 'S01_02',
+        mode: 'single_frame',
+        durationSec: 5,
+        cameraAngle: 'wide',
+        startFromKeyframe: 'S01_01_end',
+        skipSetTopology: true,
+        motionPrompt: 'LOCKED-OFF STATIC TRIPOD CAMERA. Characters react.',
+      },
+    ],
+  });
+  assert.equal(anchoredShot.success, true);
+
+  const missingBothStart = CinemaSceneSchema.safeParse({
+    sceneId: 'S01',
+    locationSet: 'main',
+    shots: [
+      {
+        shotId: 'S01_02',
+        mode: 'single_frame',
+        durationSec: 5,
+        cameraAngle: 'wide',
+        motionPrompt: 'Missing startPrompt and startFromKeyframe.',
+      },
+    ],
+  });
+  assert.equal(missingBothStart.success, false);
 
   // first_last without endPrompt fails
   const missingEnd = CinemaSceneSchema.safeParse({
@@ -181,6 +307,65 @@ test('CinemaShotSchema & CinemaProjectConfigSchema enforce limits and defaults',
     ],
   });
   assert.equal(single16.success, false);
+
+  // Hard-mask validation: startMask requires startFromKeyframe + startPrompt; endMask requires first_last
+  assert.equal(
+    CinemaSceneSchema.safeParse({
+      sceneId: 'S01',
+      locationSet: 'main',
+      shots: [
+        {
+          shotId: 'S01_01',
+          mode: 'first_last',
+          durationSec: 5,
+          cameraAngle: 'wide',
+          startFromKeyframe: 'S01_00_end',
+          startMask: 'masks/lamp_start.png',
+          startPrompt: 'Replace unlit bulb inside mask.',
+          endMask: 'masks/lamp_end.png',
+          endPrompt: 'Ignite amber bulb inside mask.',
+          motionPrompt: 'Warm glow blooms steadily.',
+        },
+      ],
+    }).success,
+    true
+  );
+  assert.equal(
+    CinemaSceneSchema.safeParse({
+      sceneId: 'S01',
+      locationSet: 'main',
+      shots: [
+        {
+          shotId: 'S01_01',
+          mode: 'single_frame',
+          durationSec: 5,
+          cameraAngle: 'wide',
+          startPrompt: 'Start',
+          startMask: 'masks/orphan.png',
+          motionPrompt: 'Missing startFromKeyframe.',
+        },
+      ],
+    }).success,
+    false
+  );
+  assert.equal(
+    CinemaSceneSchema.safeParse({
+      sceneId: 'S01',
+      locationSet: 'main',
+      shots: [
+        {
+          shotId: 'S01_01',
+          mode: 'single_frame',
+          durationSec: 5,
+          cameraAngle: 'wide',
+          startPrompt: 'Start',
+          endMask: 'masks/wrong_mode.png',
+          motionPrompt: 'endMask on single_frame must fail.',
+        },
+      ],
+    }).success,
+    false
+  );
 });
 
 test('resolveStylePrompt composes built-in StylePreset, custom stylePrompt, and NO_RASTER_TEXT guard', () => {

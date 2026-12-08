@@ -6,19 +6,18 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
-  ClippedSurfaceChrome,
-  createSeededRandom,
   formatFontFamilyCss,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
-  hashToHex,
   resolveArtWorld,
   resolveStyleOptics,
   useStudioStyle,
   type ArtWorld,
   type StylePreset,
-} from "../..";
+} from '../../style';
+import { createSeededRandom, hashToHex } from '../../utils';
 import { SplitStorySlotContext } from './SplitStoryLayout';
 
 export type EditorialMountType =

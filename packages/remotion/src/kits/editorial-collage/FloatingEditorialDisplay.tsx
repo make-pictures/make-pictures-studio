@@ -7,7 +7,7 @@ import {
   getStyleSpringConfig,
   useStudioFontsReady,
   useStudioStyle,
-} from "../..";
+} from '../../style';
 import {
   buildCrispTranslateYTransform,
   sanitizeEditorialOverlayStyle,

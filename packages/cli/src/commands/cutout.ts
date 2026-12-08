@@ -3,6 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import {
+  segmentObjectNB3,
+  type FetchLike,
+} from '../cinema/gemini-client';
+import type { KeyframeSize } from '../cinema/schemas';
+import {
+  parseImageSizeFlag,
+  resolveConfiguredGeminiApiKey,
+} from '../utils/gemini-env';
+import {
   decodeBitmapToRgbaViaFfmpeg,
   writeRgbaPngViaFfmpeg,
 } from '../utils/cli-helpers';
@@ -27,6 +36,13 @@ export interface CutoutCommandOptions {
   page?: number;
   tolerance?: number;
   softRamp?: number;
+  ai?: boolean;
+  subject?: string;
+  imageSize?: KeyframeSize | string;
+  model?: string;
+  mock?: boolean;
+  apiKey?: string;
+  fetchImpl?: FetchLike;
 }
 
 export interface CutoutCommandResult {
@@ -35,6 +51,7 @@ export interface CutoutCommandResult {
   width: number;
   height: number;
   usedNativeSmask: boolean;
+  usedAiSegmentation: boolean;
   holeReport: InteriorAlphaHoleReport;
 }
 
@@ -722,8 +739,63 @@ export async function runCutoutCommand(
   let width: number;
   let height: number;
   let usedNativeSmask = false;
+  let usedAiSegmentation = false;
 
-  if (ext === '.pdf') {
+  if (options.ai) {
+    const resolvedSize = parseImageSizeFlag(options.imageSize, '2K');
+    const mock = Boolean(options.mock);
+    const resolvedKey = resolveConfiguredGeminiApiKey(rootDir, options.apiKey);
+    if (!resolvedKey && !mock) {
+      throw new Error(
+        'GEMINI_API_KEY (Paid Tier) is required for `make-pictures cutout --ai`. Add GEMINI_API_KEY to .env.local, pass --mock for offline testing, or omit --ai for offline PDF /SMask & Exterior Border Flood-Fill cutout.'
+      );
+    }
+
+    let aiSourcePath = resolvedInput;
+    let tmpPdfPng: string | undefined;
+    try {
+      if (ext === '.pdf') {
+        const extracted = extractPdfPageXObjectRgba(
+          fs.readFileSync(resolvedInput),
+          page,
+          { tolerance: 0, softRamp: 0 }
+        );
+        tmpPdfPng = path.join(
+          os.tmpdir(),
+          `mp-cutout-ai-pdf-${process.pid}-${Date.now()}.png`
+        );
+        writeRgbaPngViaFfmpeg(
+          tmpPdfPng,
+          extracted.rgba,
+          extracted.width,
+          extracted.height
+        );
+        aiSourcePath = tmpPdfPng;
+      }
+
+      await segmentObjectNB3({
+        apiKey: mock ? undefined : resolvedKey,
+        inputPath: aiSourcePath,
+        outPath: resolvedOut,
+        subject: options.subject,
+        imageSize: resolvedSize,
+        model: options.model,
+        writeMeta: false,
+        mock,
+        fetchImpl: options.fetchImpl,
+      });
+    } finally {
+      if (tmpPdfPng) {
+        fs.rmSync(tmpPdfPng, { force: true });
+      }
+    }
+
+    const decoded = decodeBitmapToRgbaViaFfmpeg(resolvedOut);
+    finalRgba = decoded.rgba;
+    width = decoded.width;
+    height = decoded.height;
+    usedAiSegmentation = true;
+  } else if (ext === '.pdf') {
     const extracted = extractPdfPageXObjectRgba(
       fs.readFileSync(resolvedInput),
       page,
@@ -755,14 +827,20 @@ export async function runCutoutCommand(
     );
   }
 
-  writeRgbaPngViaFfmpeg(resolvedOut, finalRgba, width, height);
+  if (!usedAiSegmentation) {
+    writeRgbaPngViaFfmpeg(resolvedOut, finalRgba, width, height);
+  }
   const checkerRgba = renderDarkCheckerboardRgba(finalRgba, width, height);
   writeRgbaPngViaFfmpeg(resolvedQaOut, checkerRgba, width, height);
 
+  const modeLabel = usedAiSegmentation
+    ? 'Nano Banana 3 AI segmentation'
+    : usedNativeSmask
+      ? 'native PDF /SMask'
+      : 'exterior flood-fill';
+
   console.log(
-    `✅ Saved cutout (${width}x${height}${
-      usedNativeSmask ? ' • native PDF /SMask' : ' • exterior flood-fill'
-    }): ${path.relative(rootDir, resolvedOut)}`
+    `✅ Saved cutout (${width}x${height} • ${modeLabel}): ${path.relative(rootDir, resolvedOut)}`
   );
   console.log(
     `🔍 Dark checkerboard QA sheet: ${path.relative(rootDir, resolvedQaOut)}`
@@ -774,6 +852,7 @@ export async function runCutoutCommand(
     width,
     height,
     usedNativeSmask,
+    usedAiSegmentation,
     holeReport,
   };
 }

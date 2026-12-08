@@ -13,6 +13,8 @@ import {
 } from '@make-pictures/remotion/style/presets';
 import {
   runAssetsCleanScanCommand,
+  runAssetsDecomposeCommand,
+  runAssetsMapsCommand,
   runAssetsSheetCommand,
 } from './commands/assets';
 import {
@@ -64,6 +66,11 @@ const BOOLEAN_FLAGS = new Set([
   'dry-run',
   'skip-audio',
   'use-stab',
+  'transparent',
+  'ai',
+  'batch',
+  'svg',
+  'no-preserve-bg',
 ]);
 
 const NEGATIVE_NUMBER_TOKEN_RE = /^-?\d+(\.\d+)?$/;
@@ -143,7 +150,7 @@ function loadEnvFiles(cwd?: string): void {
 
 function printHelp(): void {
   console.log(`
-make.pictures v3.0 — Production & Audio/QA Toolkit CLI for Remotion (@make-pictures/cli)
+make.pictures — Production & Audio/QA/Cinema Toolkit CLI for Remotion (@make-pictures/cli)
 
 Usage:
   make-pictures <command> [options]
@@ -196,11 +203,11 @@ Commands:
   elements build [--out=dist/elements] [--base-url=https://make.pictures/elements]
       Build Remotion Elements payloads (@remotion/studio-protocol) for all 7 flagship components
 
-  image "<prompt>" --out=<file.png> [--style=<styleId>] [--aspect=1:1|16:9|9:16] [--model=gemini-2.5-flash-image] [--dir=<subdir>]
-      Generate style-anchored illustration asset with strict no-text protection (requires GEMINI_API_KEY)
+  image "<prompt>" --out=<file.png|file.svg> [--style=<styleId>] [--aspect=1:1|16:9|9:16|4:1|...] [--size=1K|2K|4K|8K] [--transparent | --svg [--preview-out=<preview.png>]] [--refs=a.png,b.png] [--thinking=minimal|medium|high] [--model=gemini-nano-banana-3] [--mock] [--dir=<subdir>]
+      Generate style-anchored illustration, native RGBA transparent asset, or layered SVG (--svg) via Gemini Nano Banana 3 (Paid Tier GEMINI_API_KEY, or --mock)
 
-  cutout <source.pdf|photo.png> --out=<file.png> [--page=1] [--tolerance=18] [--soft-ramp=10] [--qa-out=<qa.png>] [--dir=<subdir>]
-      Extract lossless PDF /SMask or Exterior Border Flood-Fill cutout + dark checkerboard QA PNG
+  cutout <source.pdf|photo.png> --out=<file.png> [--ai [--subject="..."] [--size=2K] [--mock]] [--page=1] [--tolerance=18] [--soft-ramp=10] [--qa-out=<qa.png>] [--dir=<subdir>]
+      Extract lossless PDF /SMask, Exterior Border Flood-Fill, or Nano Banana 3 AI Object Segmentation (--ai) cutout + dark checkerboard QA PNG
 
   assets clean-scan <input> --out=<file.png> [--bleed-pct=2.0] [--corner-radius-pct=8.0] [--dark-threshold=75] [--fill-color=#RRGGBB] [--dir=<subdir>]
       Remove dark scanner corner/rim artifacts via exterior perimeter flood-fill while preserving interior ink
@@ -208,8 +215,14 @@ Commands:
   assets sheet <dir> [--out=<dir>/_qa-assets-contact-sheet.png] [--cols=4] [--tile-width=420] [--tile-height=300] [--dir=<subdir>]
       Build dark-checkerboard QA contact-sheet PNG with built-in 5x7 bitmap labels for all images in a directory
 
+  assets decompose <input> --out-dir=<dir> [--layers=4] [--prompt="..."] [--size=2K] [--no-preserve-bg] [--mock] [--dir=<subdir>]
+      Split flat image into 3–6 full-canvas PNG layers (Layer 0 inpainted bg + RGBA foreground layers + layers.json + QA sheet) via Nano Banana 3
+
+  assets maps <input> --out-dir=<dir> [--types=depth,normals,instances] [--size=2K] [--mock] [--dir=<subdir>]
+      Generate pixel-aligned dense perception PNG maps (depth, 3D surface normals, instance masks + maps.json) via Nano Banana 3
+
   cinema <init|cast|set|keyframes|render|audio|export-remotion> <slug> [options]
-      AI Cinema Storyboard & Gemini Omni pipeline (cast/set Bibles, NB2.1 keyframes, Omni video, -14 LUFS A2 audio, Remotion export)
+      AI Cinema Storyboard & Gemini Omni pipeline (cast/set Bibles, Nano Banana 3 keyframes up to 8K, Omni video, -14 LUFS A2 audio, Remotion export)
 `);
 }
 
@@ -572,23 +585,35 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       const outPath = getStringFlag(flags, 'out') || positionals[2];
       if (!prompt || !outPath) {
         throw new Error(
-          'Usage: make-pictures image "<prompt>" --out=<path.png> [--style=<styleId>] [--aspect=1:1|16:9|9:16]'
+          'Usage: make-pictures image "<prompt>" --out=<path.png> [--style=<styleId>] [--aspect=1:1|16:9|9:16|...] [--size=1K|2K|4K|8K] [--transparent] [--refs=a.png,b.png] [--thinking=minimal|medium|high] [--model=gemini-nano-banana-3] [--mock]'
         );
       }
+      const refsRaw = getStringFlag(flags, 'refs');
+      const refs = refsRaw
+        ? refsRaw
+            .split(',')
+            .map((r) => r.trim())
+            .filter(Boolean)
+        : undefined;
       await runGenerateImageCommand({
         cwd,
         dir,
         prompt,
         style: getStringFlag(flags, 'style'),
         outPath,
-        aspectRatio: getStringFlag(flags, 'aspect') as
-          | '1:1'
-          | '16:9'
-          | '9:16'
-          | '4:3'
-          | '3:4'
-          | undefined,
+        aspectRatio:
+          getStringFlag(flags, 'aspect') ?? getStringFlag(flags, 'aspect-ratio'),
+        imageSize:
+          getStringFlag(flags, 'size') ?? getStringFlag(flags, 'image-size'),
+        transparent: Boolean(flags.transparent),
+        svg: Boolean(flags.svg),
+        previewOutPath: getStringFlag(flags, 'preview-out'),
+        refs,
+        thinkingLevel:
+          getStringFlag(flags, 'thinking') ??
+          getStringFlag(flags, 'thinking-level'),
         model: getStringFlag(flags, 'model'),
+        mock: Boolean(flags.mock),
       });
       return;
     }
@@ -598,7 +623,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       const outPath = getStringFlag(flags, 'out') || positionals[2];
       if (!inputPath || !outPath) {
         throw new Error(
-          'Usage: make-pictures cutout <input.pdf|photo.png> --out=<path.png> [--page=1] [--tolerance=18]'
+          'Usage: make-pictures cutout <input.pdf|photo.png> --out=<path.png> [--ai [--subject="..."] [--size=2K] [--mock]] [--page=1] [--tolerance=18]'
         );
       }
       await runCutoutCommand({
@@ -610,6 +635,12 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
         page: parseFiniteFlag(flags, 'page', { min: 1 }),
         tolerance: parseFiniteFlag(flags, 'tolerance', { min: 0 }),
         softRamp: parseFiniteFlag(flags, 'soft-ramp', { min: 0 }),
+        ai: Boolean(flags.ai),
+        subject: getStringFlag(flags, 'subject'),
+        imageSize:
+          getStringFlag(flags, 'size') ?? getStringFlag(flags, 'image-size'),
+        model: getStringFlag(flags, 'model'),
+        mock: Boolean(flags.mock),
       });
       return;
     }
@@ -662,8 +693,65 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
         });
         return;
       }
+      if (subcommand === 'decompose') {
+        const inputPath = positionals[2] || getStringFlag(flags, 'in');
+        const outDir =
+          getStringFlag(flags, 'out-dir') ||
+          getStringFlag(flags, 'out') ||
+          positionals[3];
+        if (!inputPath || !outDir) {
+          throw new Error(
+            'Usage: make-pictures assets decompose <input> --out-dir=<dir> [--layers=4] [--prompt="..."] [--size=2K] [--no-preserve-bg] [--mock]'
+          );
+        }
+        await runAssetsDecomposeCommand({
+          cwd,
+          dir,
+          inputPath,
+          outDir,
+          layers: parseFiniteFlag(flags, 'layers', { min: 3, max: 6 }),
+          prompt: getStringFlag(flags, 'prompt'),
+          imageSize:
+            getStringFlag(flags, 'size') ?? getStringFlag(flags, 'image-size'),
+          model: getStringFlag(flags, 'model'),
+          preserveOriginalBgOutsideFg: !Boolean(flags['no-preserve-bg']),
+          mock: Boolean(flags.mock),
+        });
+        return;
+      }
+      if (subcommand === 'maps') {
+        const inputPath = positionals[2] || getStringFlag(flags, 'in');
+        const outDir =
+          getStringFlag(flags, 'out-dir') ||
+          getStringFlag(flags, 'out') ||
+          positionals[3];
+        if (!inputPath || !outDir) {
+          throw new Error(
+            'Usage: make-pictures assets maps <input> --out-dir=<dir> [--types=depth,normals,instances] [--size=2K] [--mock]'
+          );
+        }
+        const typesRaw = getStringFlag(flags, 'types');
+        const types = typesRaw
+          ? typesRaw
+              .split(',')
+              .map((t) => t.trim())
+              .filter(Boolean)
+          : undefined;
+        await runAssetsMapsCommand({
+          cwd,
+          dir,
+          inputPath,
+          outDir,
+          types,
+          imageSize:
+            getStringFlag(flags, 'size') ?? getStringFlag(flags, 'image-size'),
+          model: getStringFlag(flags, 'model'),
+          mock: Boolean(flags.mock),
+        });
+        return;
+      }
       throw new Error(
-        `Unknown assets subcommand "${positionals[1] ?? ''}". Usage: make-pictures assets <clean-scan|sheet> ...`
+        `Unknown assets subcommand "${positionals[1] ?? ''}". Usage: make-pictures assets <clean-scan|sheet|decompose|maps> ...`
       );
     }
 

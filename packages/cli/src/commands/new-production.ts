@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  BUILT_IN_STYLE_IDS,
   BUILT_IN_STYLES,
   DimensionalSpaceSchema,
   isBuiltInStyleId,
@@ -26,7 +25,7 @@ import {
   computeSceneCacheHash,
   writeProductionAudioManifest,
 } from './audio';
-import { loadWorkspaceCustomStyles } from './styles';
+import { resolveWorkspaceStylePreset } from './styles';
 import {
   loadMakePicturesConfig,
   resolveWorkspaceContext,
@@ -153,22 +152,7 @@ export function resolveScaffoldStyle(
   if (!styleId || !styleId.trim()) {
     return BUILT_IN_STYLES['minimal-product'];
   }
-  const requested = styleId.trim();
-  const { styles: customStyles } = loadWorkspaceCustomStyles(studioDir);
-  const matchedCustom = customStyles.find((s) => s.id === requested);
-  if (matchedCustom) {
-    return matchedCustom;
-  }
-  if (isBuiltInStyleId(requested)) {
-    return BUILT_IN_STYLES[requested];
-  }
-  const available = [
-    ...BUILT_IN_STYLE_IDS,
-    ...customStyles.map((s) => s.id),
-  ].join(', ');
-  throw new Error(
-    `Unknown style "${requested}". Available styles: ${available}. Run \`npx make-pictures styles\` to list all styles.`
-  );
+  return resolveWorkspaceStylePreset(studioDir, styleId, 'style');
 }
 
 export function buildScaffoldProductionManifest(
@@ -772,175 +756,6 @@ export const ${pascalName}: React.FC<${pascalName}Props> = (props) => {
 `;
 
     case 'motion-diagrams-2d':
-      if (styleId === 'retro-pc') {
-        const symbolicUrl = isPl
-          ? 'GET https://twoja-strona.pl'
-          : 'GET https://example.app';
-        const hop1Title = isPl ? 'Przeglądarka' : 'Browser Client';
-        const hop1Sub = isPl ? 'Zapytanie użytkownika' : 'Client request';
-        const hop2Title = isPl ? 'Katalog tras' : 'Edge Router';
-        const hop2Sub = isPl ? 'Wyszukanie ścieżki' : 'Route lookup';
-        const hop3Title = isPl ? 'Serwer aplikacji' : 'Origin Server';
-        const hop3Sub = isPl ? 'Odpowiedź gotowa' : 'Payload ready';
-        const payoffBanner = isPl
-          ? '200 OK • Odpowiedź wyświetlona'
-          : '200 OK • Response rendered';
-
-        return `import React from 'react';
-import {
-  AbsoluteFill,
-  interpolate,
-  staticFile,
-  useCurrentFrame,
-  useVideoConfig,
-} from 'remotion';
-import { z } from 'zod';
-import {
-  ContinuousSceneFlow,
-  SmartMusicBed,
-  SoundCue,
-  StageLightingRig,
-  StyleProvider,
-  VoiceoverTrack,
-} from '@make-pictures/remotion';
-import {
-  RetroPcWindowStage2D,
-  type RetroPcHopSpec,
-} from '@make-pictures/remotion/kits/motion-diagrams-2d';
-import {
-  MUSIC_MANIFEST,
-  SFX_MANIFEST,
-  VOICEOVER_MANIFEST,
-} from './generated/audio-manifest';
-
-${schemaBlock}
-
-const DIALOGUE_SEGMENTS = [
-  { sceneId: '${slug}-intro', fromFrame: 42, durationInFrames: 180 },
-  { sceneId: '${slug}-payoff', fromFrame: 402, durationInFrames: 180 },
-];
-
-const RETRO_HOPS: ReadonlyArray<RetroPcHopSpec> = [
-  {
-    id: 'client',
-    title: '${hop1Title}',
-    subtitle: '${hop1Sub}',
-    badge: 'HOP 01',
-    latencyMs: 12,
-    icon: 'browser',
-  },
-  {
-    id: 'router',
-    title: '${hop2Title}',
-    subtitle: '${hop2Sub}',
-    badge: 'HOP 02',
-    latencyMs: 18,
-    icon: 'directory',
-  },
-  {
-    id: 'origin',
-    title: '${hop3Title}',
-    subtitle: '${hop3Sub}',
-    badge: 'HOP 03',
-    latencyMs: 24,
-    icon: 'server',
-  },
-];
-
-const IntroRetroPcScene: React.FC<${pascalName}Props> = (props) => {
-  const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
-  const isVertical = height > width;
-
-  if (frame < 2) {
-    return null;
-  }
-
-  const progress = interpolate(frame, [16, 300], [0.08, 0.54], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
-  return (
-    <AbsoluteFill>
-      <StageLightingRig renderBaseFill={false} seed="${slug}-retro-intro" />
-      <RetroPcWindowStage2D
-        windowTitle={props.headline}
-        addressLabel="${symbolicUrl}"
-        hops={RETRO_HOPS}
-        statusBanner={props.subheadline}
-        progress={progress}
-        isVertical={isVertical}
-        enterFrame={2}
-      />
-    </AbsoluteFill>
-  );
-};
-
-const PayoffRetroPcScene: React.FC<${pascalName}Props> = (props) => {
-  const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
-  const isVertical = height > width;
-
-  if (frame < 2) {
-    return null;
-  }
-
-  const progress = interpolate(frame, [10, 290], [0.54, 1], {
-    extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
-  });
-
-  return (
-    <AbsoluteFill>
-      <StageLightingRig renderBaseFill={false} seed="${slug}-retro-payoff" />
-      <RetroPcWindowStage2D
-        windowTitle={props.headline}
-        addressLabel="${symbolicUrl}"
-        hops={RETRO_HOPS}
-        statusBanner="${payoffBanner}"
-        progress={progress}
-        isVertical={isVertical}
-        enterFrame={2}
-      />
-    </AbsoluteFill>
-  );
-};
-
-export const ${pascalName}: React.FC<${pascalName}Props> = (props) => {
-  const introVo = VOICEOVER_MANIFEST['${slug}-intro'];
-  const payoffVo = VOICEOVER_MANIFEST['${slug}-payoff'];
-  const whooshSfx = SFX_MANIFEST['whoosh-open'];
-  const popSfx = SFX_MANIFEST['card-pop'];
-
-  return (
-    <StyleProvider style={props.styleId} renderBackdrop>
-      <AbsoluteFill>
-        ${audioBlock}
-
-        <ContinuousSceneFlow
-          crossDissolveFrames={48}
-          style={{ backgroundColor: 'transparent' }}
-          scenes={[
-            {
-              id: 'intro',
-              durationInFrames: 360,
-              render: () => <IntroRetroPcScene {...props} />,
-            },
-            {
-              id: 'payoff',
-              durationInFrames: 360,
-              render: () => <PayoffRetroPcScene {...props} />,
-            },
-          ]}
-        />
-      </AbsoluteFill>
-    </StyleProvider>
-  );
-};
-`;
-      }
-
       return `import React from 'react';
 import {
   AbsoluteFill,
@@ -1191,15 +1006,11 @@ import {
   useStudioStyle,
 } from '@make-pictures/remotion';
 import {
-  AtelierDeskCutout3D,
-  CloudCanopyCutout3D,
   DioramaStage3D,
-  MountainRangeCutout3D,
   PaperCameraRig3D,
+  PaperCutout3D,
   PaperStageLighting3D,
-  PineGroveCutout3D,
   PopUpHinge3D,
-  SunburstArchCutout3D,
 } from '@make-pictures/remotion/kits/paper-diorama-3d';
 import {
   MUSIC_MANIFEST,
@@ -1213,6 +1024,46 @@ const DIALOGUE_SEGMENTS = [
   { sceneId: '${slug}-intro', fromFrame: 42, durationInFrames: 180 },
   { sceneId: '${slug}-payoff', fromFrame: 402, durationInFrames: 180 },
 ];
+
+const drawBackdropArch = (
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  accent: string,
+  secondary: string
+) => {
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, accent);
+  grad.addColorStop(1, secondary);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.roundRect(w * 0.1, h * 0.12, w * 0.8, h * 0.82, 48);
+  ctx.fill();
+  ctx.fillStyle = '#FFFDF7';
+  ctx.beginPath();
+  ctx.arc(w * 0.5, h * 0.42, w * 0.14, 0, Math.PI * 2);
+  ctx.fill();
+};
+
+const drawForegroundPlaque = (
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  title: string,
+  accent: string
+) => {
+  ctx.fillStyle = '#FFFDF7';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.roundRect(w * 0.08, h * 0.2, w * 0.84, h * 0.68, 28);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#1E293B';
+  ctx.font = '700 36px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(title.slice(0, 28), w * 0.5, h * 0.6, w * 0.72);
+};
 
 const DioramaLandscapeScene: React.FC<${pascalName}Props> = (props) => {
   const frame = useCurrentFrame();
@@ -1230,22 +1081,16 @@ const DioramaLandscapeScene: React.FC<${pascalName}Props> = (props) => {
     config: CINEMATIC_SPRINGS.entrance,
   });
   const archFold = spring({
-    frame: frame - 4,
+    frame: frame - 6,
     fps,
     config: CINEMATIC_SPRINGS.entrance,
   });
-  const mountainFold = spring({
-    frame: frame - 14,
-    fps,
-    config: CINEMATIC_SPRINGS.entrance,
-  });
-  const groveFold = spring({
-    frame: frame - 24,
+  const plaqueFold = spring({
+    frame: frame - 18,
     fps,
     config: CINEMATIC_SPRINGS.emphasis,
   });
 
-  const cloudDrift = Math.sin(frame * 0.034) * 0.22;
   const camDriftX = Math.sin(frame * 0.032) * 0.24;
   const camZ = interpolate(
     frame,
@@ -1278,48 +1123,27 @@ const DioramaLandscapeScene: React.FC<${pascalName}Props> = (props) => {
           surfacePattern="spotlight"
           accentColor={props.accentColor}
         >
-          <PopUpHinge3D foldProgress={archFold} position={[0, 0, -2.2]}>
-            <SunburstArchCutout3D
-              accentColor={props.accentColor}
-              secondaryColor={props.secondaryColor}
+          <PopUpHinge3D foldProgress={archFold} position={[0, 0, -1.8]}>
+            <PaperCutout3D
+              cacheKey="${slug}-backdrop-arch"
+              cacheDeps={[props.accentColor, props.secondaryColor]}
+              width={5.6}
+              height={3.8}
+              draw={(ctx, w, h) =>
+                drawBackdropArch(ctx, w, h, props.accentColor, props.secondaryColor)
+              }
             />
           </PopUpHinge3D>
 
-          <PopUpHinge3D foldProgress={mountainFold} position={[0, 0, -1.25]}>
-            <MountainRangeCutout3D
-              accentColor={props.accentColor}
-              secondaryColor={props.secondaryColor}
-            />
-          </PopUpHinge3D>
-
-          <CloudCanopyCutout3D
-            position={[-1.55 + cloudDrift, 2.35, -0.65]}
-            anchor="center"
-            width={2.8}
-            height={1.1}
-            seed="cloud-left"
-          />
-          <CloudCanopyCutout3D
-            position={[1.65 - cloudDrift * 0.7, 2.55, -0.15]}
-            anchor="center"
-            width={2.5}
-            height={1.0}
-            seed="cloud-right"
-          />
-
-          <PopUpHinge3D foldProgress={groveFold} position={[-2.05, 0, 0.45]}>
-            <PineGroveCutout3D
-              accentColor={props.accentColor}
-              secondaryColor={props.secondaryColor}
-              seed="grove-left"
-            />
-          </PopUpHinge3D>
-
-          <PopUpHinge3D foldProgress={groveFold} position={[2.05, 0, 0.95]}>
-            <PineGroveCutout3D
-              accentColor={props.accentColor}
-              secondaryColor={props.secondaryColor}
-              seed="grove-right"
+          <PopUpHinge3D foldProgress={plaqueFold} position={[0, 0, 0.7]}>
+            <PaperCutout3D
+              cacheKey="${slug}-hero-plaque"
+              cacheDeps={[props.headline, props.accentColor]}
+              width={4.4}
+              height={2.2}
+              draw={(ctx, w, h) =>
+                drawForegroundPlaque(ctx, w, h, props.headline, props.accentColor)
+              }
             />
           </PopUpHinge3D>
         </DioramaStage3D>
@@ -1349,7 +1173,6 @@ const DioramaAtelierScene: React.FC<${pascalName}Props> = (props) => {
     config: CINEMATIC_SPRINGS.entrance,
   });
 
-  const cloudDrift = Math.sin(frame * 0.036) * 0.18;
   const camDriftX = Math.cos(frame * 0.032) * 0.18;
   const camZ = interpolate(
     frame,
@@ -1382,40 +1205,25 @@ const DioramaAtelierScene: React.FC<${pascalName}Props> = (props) => {
           surfacePattern="spotlight"
           accentColor={props.accentColor}
         >
-          <SunburstArchCutout3D
-            position={[0, 0, -2.15]}
-            accentColor={props.accentColor}
-            secondaryColor={props.secondaryColor}
+          <PaperCutout3D
+            cacheKey="${slug}-atelier-backdrop"
+            cacheDeps={[props.accentColor, props.secondaryColor]}
+            position={[0, 0, -1.8]}
+            width={5.6}
+            height={3.8}
+            draw={(ctx, w, h) =>
+              drawBackdropArch(ctx, w, h, props.accentColor, props.secondaryColor)
+            }
           />
-          <MountainRangeCutout3D
-            position={[0, 0, -1.25]}
-            accentColor={props.accentColor}
-            secondaryColor={props.secondaryColor}
-          />
-          <CloudCanopyCutout3D
-            position={[-1.4 + cloudDrift, 2.4, -0.65]}
-            anchor="center"
-            width={2.6}
-            height={1.05}
-            seed="atelier-cloud"
-          />
-          <PineGroveCutout3D
-            position={[-2.15, 0, -0.05]}
-            accentColor={props.accentColor}
-            secondaryColor={props.secondaryColor}
-            seed="atelier-grove-l"
-          />
-          <PineGroveCutout3D
-            position={[2.15, 0, 0.45]}
-            accentColor={props.accentColor}
-            secondaryColor={props.secondaryColor}
-            seed="atelier-grove-r"
-          />
-          <PopUpHinge3D foldProgress={deskFold} position={[0, 0, 1.0]}>
-            <AtelierDeskCutout3D
-              plaqueTitle={props.headline}
-              accentColor={props.accentColor}
-              secondaryColor={props.secondaryColor}
+          <PopUpHinge3D foldProgress={deskFold} position={[0, 0, 0.9]}>
+            <PaperCutout3D
+              cacheKey="${slug}-atelier-plaque"
+              cacheDeps={[props.subheadline, props.accentColor]}
+              width={4.6}
+              height={2.2}
+              draw={(ctx, w, h) =>
+                drawForegroundPlaque(ctx, w, h, props.subheadline, props.accentColor)
+              }
             />
           </PopUpHinge3D>
         </DioramaStage3D>

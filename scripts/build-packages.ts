@@ -280,6 +280,7 @@ function emitPackageDeclarations(pkgDir: string, pkgDirName: string): void {
     cwd: pkgDir,
     stdio: 'pipe',
     encoding: 'utf8',
+    shell: process.platform === 'win32',
   });
 
   if (res.status !== 0) {
@@ -624,11 +625,6 @@ async function main(): Promise<void> {
           platform: 'browser',
         },
         {
-          outSubpath: 'kits/vfx/index',
-          srcRelPath: 'src/kits/vfx/index.ts',
-          platform: 'browser',
-        },
-        {
           outSubpath: 'kits/paper-diorama-3d/index',
           srcRelPath: 'src/kits/paper-diorama-3d/index.ts',
           platform: 'browser',
@@ -694,7 +690,7 @@ async function main(): Promise<void> {
     },
   ];
 
-  console.log('[build:packages] Building 3 make.pictures v3.0 packages…');
+  console.log('[build:packages] Building 3 make.pictures workspace packages…');
   for (const spec of specs) {
     await buildPackage(spec);
   }

@@ -1,13 +1,13 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
-  ClippedSurfaceChrome,
   SPRING_PRESETS,
   formatFontFamilyCss,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioStyle,
-} from "../..";
+} from '../../style';
 import {
   buildCubicBezierPath,
   evaluateCubicBezier,

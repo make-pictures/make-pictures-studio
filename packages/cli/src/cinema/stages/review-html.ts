@@ -7,21 +7,41 @@ import type {
   CinemaShot,
   SetBible,
 } from '../schemas';
+import { extractExportedJson } from './shared';
 
 export interface ReviewHtmlOptions {
   scene: CinemaScene;
   setBible?: SetBible;
   project?: CinemaProjectConfig;
   sceneOutDir: string;
+  productionDir?: string;
   title?: string;
+}
+
+interface VoiceoverWordEntry {
+  word: string;
+  start: number;
+  end: number;
+}
+
+interface VoiceoverManifestEntry {
+  sceneId?: string;
+  text?: string;
+  audioFile?: string;
+  durationInSeconds?: number;
+  words?: VoiceoverWordEntry[];
 }
 
 interface StabMetricsJson {
   backend?: string;
   camera_mode?: string;
+  bg_freeze?: number;
+  mc_deboil?: string;
+  residual_adj_tx_std_px?: number;
   residual_corner_jitter_max_px?: number;
   residual_corner_jitter_mean_px?: number;
   mad_reduction_pct?: number;
+  moving_zone_ghost_p99?: number;
   [key: string]: unknown;
 }
 
@@ -71,6 +91,136 @@ function renderStateBadges(
   )}</span>${badges}</div>`;
 }
 
+function readVoiceoverManifest(
+  productionDir?: string
+): Record<string, VoiceoverManifestEntry> | null {
+  if (!productionDir) return null;
+  const manifestPath = path.join(
+    productionDir,
+    'generated',
+    'audio-manifest.ts'
+  );
+  if (!fs.existsSync(manifestPath)) return null;
+  try {
+    const source = fs.readFileSync(manifestPath, 'utf8');
+    return extractExportedJson<Record<string, VoiceoverManifestEntry>>(
+      source,
+      'VOICEOVER_MANIFEST'
+    );
+  } catch {
+    return null;
+  }
+}
+
+function findVoiceoverManifestEntry(
+  manifest: Record<string, VoiceoverManifestEntry>,
+  cue: AudioCueRef
+): VoiceoverManifestEntry | null {
+  if (cue.clipId) {
+    const cleanId = cue.clipId.trim().replace(/\.mp3$/i, '');
+    if (manifest[cleanId]) return manifest[cleanId];
+  }
+  if (cue.path) {
+    const targetBase = path.basename(cue.path.trim());
+    for (const entry of Object.values(manifest)) {
+      if (entry.audioFile && path.basename(entry.audioFile) === targetBase) {
+        return entry;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Formats ElevenLabs word timestamps from `VOICEOVER_MANIFEST` into copy-pasteable
+ * `[start-end]` dialogue snippets offset by each cue's `offsetSec` for Omni lip-sync prompts.
+ */
+export function buildTimecodedDialogueLines(
+  voiceovers: readonly AudioCueRef[],
+  manifest: Record<string, VoiceoverManifestEntry> | null
+): Array<{ label: string; timecodedLine: string }> {
+  if (!manifest || voiceovers.length === 0) return [];
+
+  const results: Array<{ label: string; timecodedLine: string }> = [];
+  for (const cue of voiceovers) {
+    const entry = findVoiceoverManifestEntry(manifest, cue);
+    if (!entry) continue;
+
+    const offset = cue.offsetSec ?? 0;
+    const label = cue.clipId ?? path.basename(cue.path ?? 'vo');
+    const words = Array.isArray(entry.words)
+      ? entry.words.filter(
+          (w) =>
+            typeof w?.word === 'string' &&
+            w.word.trim().length > 0 &&
+            !/^\[[^\]]+\]$/.test(w.word.trim()) &&
+            typeof w.start === 'number' &&
+            typeof w.end === 'number'
+        )
+      : [];
+
+    if (words.length > 0) {
+      const phrases: Array<{ start: number; end: number; text: string }> = [];
+      let curWords: string[] = [];
+      let curStart = words[0].start;
+      let curEnd = words[0].end;
+
+      const flush = () => {
+        if (curWords.length === 0) return;
+        phrases.push({
+          start: curStart + offset,
+          end: curEnd + offset,
+          text: curWords.join(' '),
+        });
+        curWords = [];
+      };
+
+      for (let i = 0; i < words.length; i += 1) {
+        const w = words[i];
+        const prev = i > 0 ? words[i - 1] : null;
+        const pauseGap = prev ? w.start - prev.end : 0;
+
+        if (curWords.length > 0 && pauseGap >= 0.35) {
+          flush();
+          curStart = w.start;
+        }
+        if (curWords.length === 0) {
+          curStart = w.start;
+        }
+        curWords.push(w.word.trim());
+        curEnd = w.end;
+
+        if (/[.!?…—]$/.test(w.word.trim())) {
+          flush();
+        }
+      }
+      flush();
+
+      const timecodedLine = phrases
+        .map(
+          (p) =>
+            `[${p.start.toFixed(2)}-${p.end.toFixed(2)}s] "${p.text}"`
+        )
+        .join(' ');
+      if (timecodedLine) {
+        results.push({ label, timecodedLine });
+      }
+    } else if (entry.text?.trim()) {
+      const dur =
+        typeof entry.durationInSeconds === 'number' &&
+        Number.isFinite(entry.durationInSeconds)
+          ? entry.durationInSeconds
+          : 0;
+      const endSec = offset + dur;
+      results.push({
+        label,
+        timecodedLine: `[${offset.toFixed(2)}-${endSec.toFixed(2)}s] "${entry.text.trim()}"`,
+      });
+    }
+  }
+  return results;
+}
+
 function renderStabBadge(metrics: StabMetricsJson | null): string {
   if (!metrics) return '';
   const parts: string[] = [];
@@ -88,6 +238,25 @@ function renderStabBadge(metrics: StabMetricsJson | null): string {
       )}</span>`
     );
   }
+  const bgFreeze = formatNumber(metrics.bg_freeze, 2);
+  if (bgFreeze !== null) {
+    parts.push(
+      `<span class="badge badge-stab">bgFreeze: ${escapeHtml(bgFreeze)}</span>`
+    );
+  }
+  if (metrics.mc_deboil) {
+    parts.push(
+      `<span class="badge badge-stab">mcDeboil: ${escapeHtml(
+        metrics.mc_deboil
+      )}</span>`
+    );
+  }
+  const txStd = formatNumber(metrics.residual_adj_tx_std_px, 4);
+  if (txStd !== null) {
+    parts.push(
+      `<span class="badge badge-stab">tx std: ${escapeHtml(txStd)} px</span>`
+    );
+  }
   const jitter = formatNumber(metrics.residual_corner_jitter_max_px, 2);
   if (jitter !== null) {
     parts.push(
@@ -102,6 +271,12 @@ function renderStabBadge(metrics: StabMetricsJson | null): string {
       `<span class="badge badge-stab">MAD reduction: ${escapeHtml(
         mad
       )}%</span>`
+    );
+  }
+  const ghost = formatNumber(metrics.moving_zone_ghost_p99, 2);
+  if (ghost !== null) {
+    parts.push(
+      `<span class="badge badge-stab">ghost p99: ${escapeHtml(ghost)}</span>`
     );
   }
   if (parts.length === 0) return '';
@@ -124,7 +299,10 @@ function renderAudioCueItems(kind: string, cues: readonly AudioCueRef[]): string
     .join('');
 }
 
-function renderAudioSection(shot: CinemaShot): string {
+function renderAudioSection(
+  shot: CinemaShot,
+  voManifest: Record<string, VoiceoverManifestEntry> | null
+): string {
   const a2 = shot.audioA2;
   if (!a2) return '';
   const items: string[] = [];
@@ -132,6 +310,25 @@ function renderAudioSection(shot: CinemaShot): string {
   const sfxHtml = renderAudioCueItems('SFX', a2.sfx ?? []);
   if (voHtml) items.push(voHtml);
   if (sfxHtml) items.push(sfxHtml);
+
+  const timecodedLines = buildTimecodedDialogueLines(
+    a2.voiceovers ?? [],
+    voManifest
+  );
+  const timecodedHtml =
+    timecodedLines.length > 0
+      ? `<div class="dialogue-ref">
+          <div class="section-label">Timecoded Dialogue Reference (for Omni Lip-Sync motionPrompt)</div>
+          <ul class="cue-list">${timecodedLines
+            .map(
+              (item) =>
+                `<li><span class="cue-kind">${escapeHtml(
+                  item.label
+                )}</span> <code>${escapeHtml(item.timecodedLine)}</code></li>`
+            )
+            .join('')}</ul>
+        </div>`
+      : '';
 
   const metaBadges: string[] = [];
   if (a2.keepOmniFoley !== undefined) {
@@ -149,15 +346,20 @@ function renderAudioSection(shot: CinemaShot): string {
     }</span>`
   );
 
-  if (items.length === 0 && metaBadges.length === 0) return '';
+  if (items.length === 0 && metaBadges.length === 0 && !timecodedHtml) return '';
   return `<div class="audio-box">
     <div class="section-label">A2 Audio Cues</div>
     <div class="badge-row">${metaBadges.join('')}</div>
     ${items.length > 0 ? `<ul class="cue-list">${items.join('')}</ul>` : ''}
+    ${timecodedHtml}
   </div>`;
 }
 
-function renderShotCard(shot: CinemaShot, sceneOutDir: string): string {
+function renderShotCard(
+  shot: CinemaShot,
+  sceneOutDir: string,
+  voManifest: Record<string, VoiceoverManifestEntry> | null
+): string {
   const sid = shot.shotId;
   const startRel = `keyframes/${sid}_start.png`;
   const endRel = `keyframes/${sid}_end.png`;
@@ -211,6 +413,18 @@ function renderShotCard(shot: CinemaShot, sceneOutDir: string): string {
         <span class="badge badge-mode">${escapeHtml(shot.mode)}</span>
         <span class="badge">${escapeHtml(shot.durationSec)}s</span>
         <span class="badge">angle: ${escapeHtml(shot.cameraAngle)}</span>
+        ${
+          shot.skipSetTopology
+            ? '<span class="badge">skipSetTopology</span>'
+            : ''
+        }
+        ${
+          shot.startFromKeyframe
+            ? `<span class="badge">from: ${escapeHtml(
+                shot.startFromKeyframe
+              )}</span>`
+            : ''
+        }
       </div>
     </header>
     ${renderStateBadges('Location State', shot.locationState)}
@@ -224,7 +438,12 @@ function renderShotCard(shot: CinemaShot, sceneOutDir: string): string {
     <div class="prompts">
       <div class="prompt-block">
         <div class="section-label">Start Prompt</div>
-        <p>${escapeHtml(shot.startPrompt)}</p>
+        <p>${escapeHtml(
+          shot.startPrompt ??
+            (shot.startFromKeyframe
+              ? `Copied from keyframe: ${shot.startFromKeyframe}`
+              : '')
+        )}</p>
       </div>
       ${
         shot.endPrompt
@@ -239,7 +458,7 @@ function renderShotCard(shot: CinemaShot, sceneOutDir: string): string {
         <p>${escapeHtml(shot.motionPrompt)}</p>
       </div>
     </div>
-    ${renderAudioSection(shot)}
+    ${renderAudioSection(shot, voManifest)}
   </article>`;
 }
 
@@ -247,7 +466,8 @@ function renderShotCard(shot: CinemaShot, sceneOutDir: string): string {
  * Generates a self-contained dark HTML review board for a Cinema scene.
  */
 export function generateReviewHtml(opts: ReviewHtmlOptions): string {
-  const { scene, project, setBible, sceneOutDir } = opts;
+  const { scene, project, setBible, sceneOutDir, productionDir } = opts;
+  const voManifest = readVoiceoverManifest(productionDir);
   const pageTitle =
     opts.title ||
     scene.title ||
@@ -267,7 +487,7 @@ export function generateReviewHtml(opts: ReviewHtmlOptions): string {
     : '';
 
   const shotCards = scene.shots
-    .map((shot) => renderShotCard(shot, sceneOutDir))
+    .map((shot) => renderShotCard(shot, sceneOutDir, voManifest))
     .join('\n');
 
   return `<!DOCTYPE html>
@@ -447,6 +667,11 @@ export function generateReviewHtml(opts: ReviewHtmlOptions): string {
     }
     .audio-box {
       margin-top: 12px;
+    }
+    .dialogue-ref {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
     }
     .section-label {
       font-size: 11px;

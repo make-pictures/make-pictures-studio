@@ -13,12 +13,8 @@ packages/*/LICENSE
 packages/*/assets/
 *.tgz
 
-# Isolated user film capsules, local custom styles, specs/plans & public asset mirror
-productions/*
-!productions/.gitkeep
-!productions/README.md
+# Local custom styles & internal design plans/specs
 styles/*.style.json
 !styles/README.md
-public/_productions/
 docs/superpowers/
 .superpowers/

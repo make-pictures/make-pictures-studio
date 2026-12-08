@@ -1,14 +1,14 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
 import {
-  ClippedSurfaceChrome,
-  createSeededRandom,
   formatFontFamilyCss,
   formatHeadingText,
   getCardChromeStyle,
   getStyleSpringConfig,
   useStudioStyle,
-} from "../..";
+} from '../../style';
+import { createSeededRandom } from '../../utils';
 
 export interface HorizontalFeatureItem {
   id: string;

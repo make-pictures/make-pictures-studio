@@ -17,6 +17,8 @@ export interface CinemaExportRemotionOptions {
   cwd?: string;
   dir?: string;
   useStab?: boolean;
+  /** Also copy start keyframe PNGs alongside shot MP4s (default `false` — unused at Remotion runtime). */
+  includeKeyframes?: boolean;
   dryRun?: boolean;
 }
 
@@ -26,6 +28,7 @@ export interface CinemaExportRemotionResult {
   totalFrames: number;
 }
 
+// Keep pure in CLI so `bin.mjs` stays free of runtime `remotion` imports in hermetic npx caches.
 function sumManifestFrames(manifest: CinemaManifest): number {
   return manifest.shots.reduce((total, shot) => {
     const frames = Number.isFinite(shot.durationInFrames)
@@ -86,6 +89,7 @@ export async function runCinemaExportRemotionStage(
 
   const dryRun = Boolean(opts.dryRun);
   const useStab = Boolean(opts.useStab);
+  const includeKeyframes = Boolean(opts.includeKeyframes);
   const fps = paths.config.fps;
   const aspectRatio = scene.aspectRatio ?? project.aspectRatio;
   const { width, height } = dimensionsForAspectRatio(aspectRatio);
@@ -140,7 +144,7 @@ export async function runCinemaExportRemotionStage(
         srcVideo,
         path.join(publicSceneDir, `${shot.shotId}.mp4`)
       );
-      if (fs.existsSync(srcKeyframe)) {
+      if (includeKeyframes && fs.existsSync(srcKeyframe)) {
         fs.copyFileSync(
           srcKeyframe,
           path.join(publicSceneDir, `${shot.shotId}_start.png`)

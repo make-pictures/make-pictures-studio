@@ -1,4 +1,4 @@
-import { resolveStyleOptics, type StylePreset } from "../..";
+import { resolveStyleOptics, type StylePreset } from '../../style';
 
 export type IsometricMaterialPreset =
   | 'ceramic-maquette'

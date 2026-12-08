@@ -1,15 +1,15 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
-  ClippedSurfaceChrome,
-  createSeededRandom,
   formatFontFamilyCss,
   formatHeadingText,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioStyle,
-} from "../..";
+} from '../../style';
+import { createSeededRandom } from '../../utils';
 
 export interface StoryCard2DProps {
   title: string;

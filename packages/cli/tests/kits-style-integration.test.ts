@@ -15,17 +15,8 @@ import {
   getSmoothedRanks,
   resolveTonalBarFill,
 } from '../../remotion/src/kits/data-storytelling';
-import * as kitsRoot from '../../remotion/src/kits/index';
-import {
-  DioramaStage3D,
-  PaperCloudCutout3D,
-  PaperMountainBackdrop3D,
-  PaperPineTree3D,
-} from '../../remotion/src/kits/paper-diorama-3d';
-import {
-  IsometricStage3D,
-  IsometricStudioEnvironment,
-} from '../../remotion/src/kits/isometric-3d';
+import { DioramaStage3D } from '../../remotion/src/kits/paper-diorama-3d';
+import { IsometricStage3D } from '../../remotion/src/kits/isometric-3d';
 import {
   AnimatedMetricCounter,
   ImpactKeywordCard,
@@ -37,31 +28,9 @@ import { WorldBox } from '../../remotion/src/kits/motion-diagrams-2d/NodeBox';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-test('DioramaStage3D and IsometricStage3D are exported as neutral 3D stage components while legacy exports remain intact', () => {
+test('DioramaStage3D and IsometricStage3D are exported as neutral 3D stage components', () => {
   assert.equal(typeof DioramaStage3D, 'function');
   assert.equal(typeof IsometricStage3D, 'function');
-  assert.equal(typeof PaperMountainBackdrop3D, 'function');
-  assert.equal(typeof PaperPineTree3D, 'function');
-  assert.equal(typeof PaperCloudCutout3D, 'function');
-  assert.equal(typeof IsometricStudioEnvironment, 'function');
-});
-
-test('Everest and demo-specific 3D props are marked @deprecated in JSDoc', () => {
-  const popUpSrc = fs.readFileSync(
-    path.resolve(__dirname, '../../remotion/src/kits/paper-diorama-3d/PaperPopUpBook3D.tsx'),
-    'utf8'
-  );
-  const isoSrc = fs.readFileSync(
-    path.resolve(
-      __dirname,
-      '../../remotion/src/kits/isometric-3d/IsometricStudioEnvironment.tsx'
-    ),
-    'utf8'
-  );
-  assert.match(popUpSrc, /@deprecated[\s\S]*?export const PaperMountainBackdrop3D/);
-  assert.match(popUpSrc, /@deprecated[\s\S]*?export const PaperPineTree3D/);
-  assert.match(popUpSrc, /@deprecated[\s\S]*?export const PaperCloudCutout3D/);
-  assert.match(isoSrc, /@deprecated[\s\S]*?export const IsometricStudioEnvironment/);
 });
 
 test('all 13 2D kit components wire useStudioStyle() for theme-aware defaults and contain zero Math.random()', () => {
@@ -323,9 +292,9 @@ test('DataStoryStage2D, tonal AnimatedBarRace, vernier rack-focus TimelineTrack,
   assert.equal(typeof DataStoryStage2D, 'function');
   assert.equal(typeof getSmoothedRanks, 'function');
   assert.equal(typeof resolveTonalBarFill, 'function');
-  assert.equal(kitsRoot.DataStoryStage2D, DataStoryStage2D);
-  assert.equal(kitsRoot.getSmoothedRanks, getSmoothedRanks);
-  assert.equal(kitsRoot.resolveTonalBarFill, resolveTonalBarFill);
+  assert.equal(typeof DataStoryStage2D, 'function');
+  assert.equal(typeof getSmoothedRanks, 'function');
+  assert.equal(typeof resolveTonalBarFill, 'function');
 
   const stageSrc = fs.readFileSync(
     path.resolve(__dirname, '../../remotion/src/kits/data-storytelling/DataStoryStage2D.tsx'),
@@ -344,8 +313,12 @@ test('DataStoryStage2D, tonal AnimatedBarRace, vernier rack-focus TimelineTrack,
     'utf8'
   );
 
-  assert.match(stageSrc, /frame\s*<=\s*0/);
-  assert.match(stageSrc, /useStudioStyle/);
+  const baseStageSrc = fs.readFileSync(
+    path.resolve(__dirname, '../../remotion/src/director/OpticalPaperStageBase.tsx'),
+    'utf8'
+  );
+  assert.match(baseStageSrc, /frame\s*<=\s*0/);
+  assert.match(baseStageSrc, /useStudioStyle/);
   for (const [name, src] of [
     ['DataStoryStage2D.tsx', stageSrc],
     ['AnimatedBarRace.tsx', barSrc],

@@ -1,0 +1,285 @@
+{
+  "sceneId": "s01",
+  "title": "The Clockmaker's Lantern — Cinema Studio v4 Showreel",
+  "aspectRatio": "16:9",
+  "locationSet": "sets/workshop.json",
+  "castIds": ["arthur", "clara", "pip"],
+  "music": {
+    "clipId": "lantern_orrery_score",
+    "baseVolume": 0.25,
+    "duckedVolume": 0.1,
+    "loop": true,
+    "fadeInSec": 0.6,
+    "fadeOutSec": 2.0
+  },
+  "shots": [
+    {
+      "shotId": "s01_01",
+      "title": "Rainy Midnight Workshop (28mm Wide North Wall)",
+      "mode": "single_frame",
+      "durationSec": 5,
+      "cameraAngle": "wide",
+      "locationState": {
+        "world_magic": "warm_workshop",
+        "lantern": "unlit"
+      },
+      "startPrompt": "Wide 28mm establishing storybook cinema frame matching angle_wide.png and master_wide.png pixel-for-pixel (tall arched rain-streaked leaded window far-left, long scarred oak workbench across center with glowing emerald-hooded banker's lamp on left and ornate unlit hexagonal antique-brass star-lantern housing center-right, arched dark-oak workshop door far-right, crooked timber ceiling with brass armillary ring overhead). Standing center-left behind the oak workbench is kindly silver-bearded clockmaker Arthur (round brass spectacles with flipped-up right loupe, olive-brown tweed waistcoat, rolled cream sleeves, cognac leather apron) leaning gently over the open unlit hexagonal brass lantern holding a tiny jeweler's screwdriver. Standing on the right side of the workbench looking warmly toward the lantern is young apprentice Clara (dark chestnut side braid with brass crescent hairpin, deep burgundy cardigan over cream blouse, slate-blue apron). Perched quietly on the far-left corner of the oak workbench beside the green banker's lamp is tiny handcrafted brass clockwork owl Pip (filigree brass feathers, glowing amber aperture eyes, back wind-up key) tilting his head curiously.",
+      "motionPrompt": "LOCKED-OFF STATIC TRIPOD CAMERA (zero zoom, zero pan, zero cuts, zero camera shake). STRICTLY ZERO TEXT OR LETTERS ON SCREEN. Classic 2D hand-painted storybook animation. [0.0-5.0s] Midnight rain streaks softly down the arched leaded window on the far left while the emerald-hooded banker's lamp casts warm steady amber light over the oak workbench. Behind the workbench, silver-bearded Arthur gently polishes the brass rim of the unlit hexagonal lantern with careful watchmaker poise; Clara leans slightly forward on the right observing with bright curious eyes (both keep mouths calmly closed in silent concentration); on the left edge of the bench, tiny brass clockwork owl Pip blinks his glowing amber aperture eyes, clicks his tiny brass ear-tufts upright, and swivels his head curiously toward the room behind the camera.",
+      "videoFadeInSec": 0.4,
+      "stabilize": {
+        "enabled": true,
+        "mode": "auto",
+        "cameraMode": "static",
+        "bgFreeze": 0.94,
+        "mcDeboil": "on",
+        "deboil": "mild"
+      },
+      "audioA2": {
+        "voiceovers": [],
+        "sfx": [
+          {
+            "clipId": "workshop_tick_rain",
+            "offsetSec": 0.0,
+            "gain": 0.42
+          }
+        ]
+      }
+    },
+    {
+      "shotId": "s01_02",
+      "title": "Arthur Reflects on the Missing Heart (50mm Optical Crop — Lip-Sync)",
+      "mode": "single_frame",
+      "durationSec": 8,
+      "cameraAngle": "bench_50mm",
+      "skipSetTopology": true,
+      "extraRefs": [
+        "out/cinema/clockmakers-lantern/sets/workshop/angle_bench_50mm.png",
+        "out/cinema/clockmakers-lantern/cast/arthur_closeup.png",
+        "out/cinema/clockmakers-lantern/cast/clara_closeup.png"
+      ],
+      "locationState": {
+        "world_magic": "warm_workshop",
+        "lantern": "unlit"
+      },
+      "startPrompt": "Tight 50mm medium two-shot matching angle_bench_50mm.png pixel-for-pixel in framing, lighting, emerald banker's lamp on left, scarred oak workbench foreground, and ornate open unlit hexagonal brass star-lantern in center-right foreground (ZERO wide entrance door, exact cozy warm amber lamp illumination against dark indigo rainy window edge far-left). On the left-center behind the bench stands silver-bearded clockmaker Arthur (exact round brass spectacles with flipped-up right loupe, olive tweed waistcoat, cream rolled sleeves, cognac leather apron) resting one weathered hand gently beside the open hexagonal brass lantern and looking warmly toward Clara. On the right stands young apprentice Clara (exact dark chestnut side braid with brass crescent hairpin, burgundy cardigan, cream blouse, slate-blue apron) leaning slightly in listening attentively with gentle encouraging eyes. NO owl in this close two-shot.",
+      "motionPrompt": "LOCKED-OFF STATIC TRIPOD CAMERA (zero zoom, zero pan, zero cuts, zero camera shake). STRICTLY ZERO TEXT ON SCREEN. Classic 2D hand-painted storybook animation. [0.0-0.9s] Warm quiet breath as silver-bearded Arthur glances thoughtfully down at the open unlit brass lantern on the bench, then looks warmly across to Clara on the right. [0.94-6.94s] ONLY Arthur speaks warmly in natural British English with crisp, expressive lip-sync matching every phrase while Clara listens silently with closed mouth, nodding gently and gesturing softly toward the open lantern socket: [0.94-3.70s] \"Forty years of brass and springs...\" (Arthur exhales a fond gentle sigh around 3.3s) [4.11-6.94s] \"and we are still missing the heart of the lantern.\" [6.94-8.0s] Warm affectionate quiet beat as Arthur smiles softly and Clara glances right toward a sudden soft chime off-screen.",
+      "stabilize": {
+        "enabled": true,
+        "mode": "auto",
+        "cameraMode": "static",
+        "bgFreeze": 0.95,
+        "mcDeboil": "on",
+        "deboil": "mild"
+      },
+      "audioA2": {
+        "voiceovers": [
+          {
+            "clipId": "vo_arthur_01",
+            "offsetSec": 0.7,
+            "gain": 1.15
+          }
+        ],
+        "sfx": []
+      }
+    },
+    {
+      "shotId": "s01_03",
+      "title": "180° Reverse South Wall — Clara Spots Pip With the Star Prism (50mm Optical Crop)",
+      "mode": "single_frame",
+      "durationSec": 6,
+      "cameraAngle": "south_wall_50mm",
+      "skipSetTopology": true,
+      "extraRefs": [
+        "out/cinema/clockmakers-lantern/sets/workshop/angle_south_wall_50mm.png",
+        "out/cinema/clockmakers-lantern/cast/clara_closeup.png",
+        "out/cinema/clockmakers-lantern/cast/pip_closeup.png"
+      ],
+      "locationState": {
+        "world_magic": "warm_workshop",
+        "lantern": "unlit"
+      },
+      "startPrompt": "180-degree reverse-angle 50mm medium shot matching angle_south_wall_50mm.png PIXEL-FOR-PIXEL (tall mahogany apothecary lens shelves with glass bell jars left-center, ornate crooked mahogany pendulum wall clocks right, warm glowing amber light — ZERO rain window and ZERO workbench!). Standing directly on top of the middle horizontal wooden shelf inside the brass-trimmed display cabinet (right between the empty shelf space and the right brass post — his copper talons planted SOLIDLY AND FLAT on the wooden shelf plank itself, STRICTLY ZERO floating studio perch stand or rod under his feet!) is tiny brass clockwork owl Pip (matching pip_closeup.png EXACTLY: filigree antique-brass & blued-steel feathers, glowing amber aperture eyes, back wind-up key) proudly holding a brightly glowing faceted sapphire-cyan star-shaped crystal prism in his tiny brass beak! Standing in left-center foreground turned excitedly back over her shoulder toward the camera (toward Arthur off-screen) while pointing enthusiastically at Pip standing on the wooden shelf is young apprentice Clara (exact dark chestnut side braid with brass crescent hairpin, burgundy cardigan, cream collar, slate-blue apron), her hazel eyes sparkling with delight.",
+      "motionPrompt": "LOCKED-OFF STATIC TRIPOD CAMERA (zero zoom, zero pan, zero cuts, zero camera shake). STRICTLY ZERO TEXT ON SCREEN. Classic 2D hand-painted storybook animation. [0.0-0.95s] On the wooden lens shelf on the right beside the ticking mahogany pendulum clock, tiny brass clockwork owl Pip ruffles his articulated filigree brass wings proudly, blinks his bright amber aperture eyes, and bobs his head happily while holding the glowing cyan-sapphire star prism firmly in his tiny beak (mouth/beak stays closed gripping the prism!). [0.98-5.30s] In the left-center foreground, ONLY Clara speaks excitedly in natural English turning toward Arthur off-screen with lively hand gesture toward Pip and crisp lip-sync matching every phrase: [0.98-2.14s] \"Arthur, look!\" [2.34-5.30s] \"Pip found the star prism hiding behind the pendulum.\" [5.30-6.0s] Joyful radiant smile as Clara reaches gently toward Pip and the glowing blue star prism.",
+      "stabilize": {
+        "enabled": true,
+        "mode": "auto",
+        "cameraMode": "static",
+        "bgFreeze": 0.95,
+        "mcDeboil": "on",
+        "deboil": "mild"
+      },
+      "audioA2": {
+        "voiceovers": [
+          {
+            "clipId": "vo_clara_01",
+            "offsetSec": 0.9,
+            "gain": 1.15
+          }
+        ],
+        "sfx": [
+          {
+            "clipId": "pip_brass_chirp",
+            "offsetSec": 0.15,
+            "gain": 0.68
+          }
+        ]
+      }
+    },
+    {
+      "shotId": "s01_04",
+      "title": "100mm Macro Cut-In — Locking the Star Prism Into the Brass Iris",
+      "mode": "first_last",
+      "durationSec": 5,
+      "cameraAngle": "macro_prism",
+      "skipSetTopology": true,
+      "extraRefs": [
+        "out/cinema/clockmakers-lantern/cast/pip_closeup.png",
+        "out/cinema/clockmakers-lantern/sets/workshop/angle_bench_50mm.png"
+      ],
+      "locationState": {
+        "world_magic": "warm_workshop",
+        "lantern": "unlit"
+      },
+      "endLocationState": {
+        "world_magic": "starlight_orrery",
+        "lantern": "lit_starlight"
+      },
+      "startPrompt": "Dramatic tight 100mm cinematic macro close-up filling the entire frame with the open antique-brass top iris bezel and etched glass dome of the hexagonal star-lantern resting on the warm oak workbench (soft bokeh emerald banker's lamp glow in the dark background). Arthur's weathered craftsman thumb and forefinger enter gently from upper-right delicately holding the glowing faceted sapphire-cyan star-shaped crystal prism right above the empty concentric brass gear socket, poised to lower and lock it inside.",
+      "endPrompt": "PIXEL-LOCKED IDENTICAL 100mm macro framing on the ornate hexagonal brass star-lantern bezel. Arthur's thumb and forefinger have gently seated and twisted the faceted sapphire-cyan star-prism flush into the brass gear iris — the concentric brass aperture blades have snapped snugly around the crystal, igniting a breathtaking concentric burst of warm liquid-gold rays, luminous sapphire-blue prism refraction beams, and sparkling geometric starlight motes radiating outward across the entire macro frame!",
+      "motionPrompt": "LOCKED-OFF STATIC TRIPOD CAMERA (zero zoom, zero pan, zero cuts, zero camera shake). STRICTLY ZERO TEXT OR LETTERS ON SCREEN. Classic 2D hand-painted storybook animation. [0.0-1.1s] Breathless steady hold as the clockmaker's weathered thumb and forefinger gently lower the glowing faceted sapphire star-prism straight down into the open brass gear iris of the lantern. [1.1-1.9s] With crisp watchmaker precision, his fingers twist the star-prism smoothly clockwise until the brass iris blades click tightly locked around it with a bright crystalline spark. [1.9-4.5s] Radiant golden and sapphire-blue prism rays, delicate glowing astrolabe light arcs, and shimmering starlight dust bloom outward from the locked crystal across the entire macro frame as his fingers withdraw gently. [4.5-5.0s] Luminous glowing hold.",
+      "stabilize": {
+        "enabled": true,
+        "mode": "auto",
+        "cameraMode": "static",
+        "bgFreeze": 0.65,
+        "mcDeboil": "on",
+        "deboil": "mild"
+      },
+      "audioA2": {
+        "voiceovers": [],
+        "sfx": [
+          {
+            "clipId": "prism_iris_click",
+            "offsetSec": 1.15,
+            "gain": 0.85
+          }
+        ],
+        "musicVolume": 0.26
+      }
+    },
+    {
+      "shotId": "s01_05",
+      "title": "Anchored Return — The Workshop Awakens Into a Starlight Orrery (28mm Wide)",
+      "mode": "first_last",
+      "durationSec": 8,
+      "cameraAngle": "wide",
+      "startFromKeyframe": "s01_01_start",
+      "endLocationState": {
+        "world_magic": "starlight_orrery",
+        "lantern": "lit_starlight"
+      },
+      "endPrompt": "PIXEL-LOCKED IDENTICAL 28mm wide framing, exact tall arched leaded rain window far-left, exact oak workbench and emerald banker's lamp, exact arched oak entrance door far-right, exact crooked timber rafters with overhead brass armillary ring, and exact positions of Arthur (center-left), Clara (right), and tiny brass owl Pip (far-left corner of bench) from the starting frame. MAGICAL STARLIGHT AWAKENING COMPLETE: the hexagonal brass star-lantern on the center-right of the oak workbench now blazes softly with brilliant warm-gold and electric-sapphire starlight, projecting breathtaking glowing golden constellation lines, translucent spinning celestial brass astrolabe rings, luminous starry nebula wisps, and floating golden star-motes across the dark oak rafters, upper walls, and rainy window! The overhead brass armillary ring gleams with golden starlight. Arthur, Clara, and Pip all gaze upward in silent, radiant, breathless wonder — Arthur's hands rest happily open near the glowing lantern, Clara clasps her hands lightly near her chest smiling up at the glowing constellations, and Pip spreads his tiny brass wings slightly in awe.",
+      "motionPrompt": "LOCKED-OFF STATIC TRIPOD CAMERA (zero zoom, zero pan, zero cuts, zero camera shake). STRICTLY ZERO TEXT ON SCREEN. Classic 2D hand-painted storybook animation. [0.0-0.6s] A warm golden-blue pulse ignites inside the hexagonal brass star-lantern on the center-right of the oak workbench. [0.6-4.2s] A sweeping, graceful celestial wave expands upward from the lantern across the entire timber workshop: delicate luminous golden constellation lines, softly rotating sapphire star-charts, translucent celestial light rings, and drifting golden stardust motes awaken across the dark oak rafters, walls, and rain-streaked arched window while the suspended overhead brass armillary ring begins turning gently in the starlight! [4.2-8.0s] Silent breathless wonder (ZERO characters speak; Arthur and Clara keep mouths gently closed in awed smiles): Arthur raises his gaze toward the glowing starry ceiling, Clara slowly lifts her eyes across the rotating golden constellations with a radiant smile, and tiny brass owl Pip tilts his head upward fluttering his tiny brass wings gently as golden starlight motes drift peacefully through the room.",
+      "stabilize": {
+        "enabled": true,
+        "mode": "auto",
+        "cameraMode": "static",
+        "bgFreeze": 0.58,
+        "mcDeboil": "on",
+        "deboil": "mild"
+      },
+      "audioA2": {
+        "voiceovers": [],
+        "sfx": [
+          {
+            "clipId": "starlight_orrery_bloom",
+            "offsetSec": 0.45,
+            "gain": 0.72
+          }
+        ],
+        "musicVolume": 0.28
+      }
+    },
+    {
+      "shotId": "s01_06",
+      "title": "180° Reverse South Wall Bathed in Starlight — Closing Dialogue (Lip-Sync)",
+      "mode": "single_frame",
+      "durationSec": 9,
+      "cameraAngle": "south_wall",
+      "skipSetTopology": true,
+      "extraRefs": [
+        "out/cinema/clockmakers-lantern/sets/workshop/angle_south_wall.png",
+        "out/cinema/clockmakers-lantern/cast/arthur_closeup.png",
+        "out/cinema/clockmakers-lantern/cast/clara_closeup.png"
+      ],
+      "locationState": {
+        "world_magic": "starlight_orrery",
+        "lantern": "lit_starlight"
+      },
+      "startPrompt": "180-degree reverse-angle medium-wide shot matching angle_south_wall.png PIXEL-FOR-PIXEL (warm iron workshop stove with glowing embers far-left, dark mahogany apothecary cabinet & brass lens display shelves center, cluster of ornate crooked mahogany pendulum clocks far-right — ZERO rain window and ZERO workbench!), NOW BATHED IN MAGICAL STARLIGHT: shimmering translucent golden constellation lines, delicate celestial sapphire light projections, and gently drifting golden star-motes glow across the dark timber walls, glass bell jars, and swinging pendulum clocks! Standing together in the warm starlit midground are Clara on the LEFT (exact dark chestnut side braid with brass crescent hairpin, burgundy cardigan, cream collar, slate-blue apron, gazing up at the glowing constellations in breathless awe) and kindly silver-bearded Arthur on the RIGHT (exact round brass spectacles with flipped-up right loupe, olive tweed waistcoat, cream sleeves, cognac leather apron, looking warmly at Clara with a proud tender smile).",
+      "motionPrompt": "LOCKED-OFF STATIC TRIPOD CAMERA (zero zoom, zero pan, zero cuts, zero camera shake). STRICTLY ZERO TEXT ON SCREEN. Classic 2D hand-painted storybook animation. Golden constellation lines rotate slowly across the mahogany shelves and pendulum clocks behind them while luminous star-motes drift peacefully. [0.0-0.6s] Clara looks up across the glowing starlit walls in quiet awe, then turns her shining eyes toward Arthur on the right. [0.66-3.86s] ONLY Clara speaks softly in amazed English with clear natural lip-sync while Arthur listens silently with a warm closed-mouth smile: [0.66-3.86s] \"You built a sky inside four walls.\" [3.86-4.5s] Tender quiet pause as Arthur chuckles warmly with crinkling eyes and gently places a proud hand over his vest pocket. [4.56-8.00s] ONLY Arthur speaks warmly in natural British English with clear steady lip-sync while Clara listens smiling warmly with closed mouth: [4.56-8.00s] \"Every story only needs one spark, Clara.\" [8.00-9.0s] Warm affectionate shared smile under the slowly drifting golden constellations.",
+      "stabilize": {
+        "enabled": true,
+        "mode": "auto",
+        "cameraMode": "static",
+        "bgFreeze": 0.92,
+        "mcDeboil": "on",
+        "deboil": "mild"
+      },
+      "audioA2": {
+        "voiceovers": [
+          {
+            "clipId": "vo_clara_02",
+            "offsetSec": 0.5,
+            "gain": 1.15
+          },
+          {
+            "clipId": "vo_arthur_02",
+            "offsetSec": 4.4,
+            "gain": 1.15
+          }
+        ],
+        "sfx": []
+      }
+    },
+    {
+      "shotId": "s01_07",
+      "title": "Starlit Workbench & Pip Finale (50mm Optical Crop)",
+      "mode": "single_frame",
+      "durationSec": 5,
+      "cameraAngle": "bench_50mm",
+      "skipSetTopology": true,
+      "extraRefs": [
+        "out/cinema/clockmakers-lantern/sets/workshop/angle_bench_50mm.png",
+        "out/cinema/clockmakers-lantern/cast/pip.png"
+      ],
+      "locationState": {
+        "world_magic": "starlight_orrery",
+        "lantern": "lit_starlight"
+      },
+      "startPrompt": "Hero 50mm close medium shot matching angle_bench_50mm.png PIXEL-FOR-PIXEL (rain-streaked leaded window glow far-left, scarred oak workbench foreground with emerald-hooded banker's lamp left and the radiant activated hexagonal antique-brass star-lantern center-right), NOW BATHED IN MAGICAL STARLIGHT: the faceted sapphire star-prism inside the brass lantern glows softly with warm golden and celestial-blue rays, projecting delicate swirling golden constellation rings and drifting star-motes upward across the cozy workshop background. Perched proudly right beside the glowing star-lantern on the center-left of the oak workbench is tiny brass clockwork owl Pip (matching pip.png EXACTLY: filigree antique-brass & blued-steel feathers, large warm glowing amber aperture eyes, articulated brass ear-tufts, delicate brass back wind-up key), illuminated warmly by the lantern's golden-blue starlight.",
+      "motionPrompt": "LOCKED-OFF STATIC TRIPOD CAMERA (zero zoom, zero pan, zero cuts, zero camera shake). STRICTLY ZERO TEXT OR LETTERS ON SCREEN. Classic 2D hand-painted storybook animation. [0.0-1.5s] The glowing hexagonal brass star-lantern rotates its inner star-prism gently, sending slow luminous waves of golden constellation light and drifting stardust motes upward across the quiet rainy workshop. [1.5-3.4s] Perched beside the radiant lantern, tiny brass clockwork owl Pip hops one tiny cheerful step closer to the warm light, fluffs his filigree brass wings softly, and blinks his glowing amber aperture eyes with warm affection. [3.4-5.0s] Peaceful luminous fairytale hold as golden star-motes drift gently upward.",
+      "videoFadeOutSec": 0.8,
+      "videoFadeColor": "#070B14",
+      "stabilize": {
+        "enabled": true,
+        "mode": "auto",
+        "cameraMode": "static",
+        "bgFreeze": 0.9,
+        "mcDeboil": "on",
+        "deboil": "mild"
+      },
+      "audioA2": {
+        "voiceovers": [],
+        "sfx": [
+          {
+            "clipId": "pip_brass_chirp",
+            "offsetSec": 1.55,
+            "gain": 0.55
+          }
+        ],
+        "musicFadeOutSec": 1.8
+      }
+    }
+  ]
+}

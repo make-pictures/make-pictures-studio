@@ -6,6 +6,42 @@ The project adheres to [Semantic Versioning](https://semver.org/) and is release
 
 ---
 
+## [Unreleased]
+
+### Added
+- **Gemini Nano Banana 3 (`gemini-nano-banana-3`) Full Integration (`v1beta` / `Api-Revision: 2026-05-20`):**
+  - **Shared Interactions API Client (`gemini-transport.ts`, `gemini-nb3.ts`, `gemini-client.ts`):** Upgraded default image/keyframe model from `gemini-2.5-flash-image` / `gemini-nano-banana-2.1` to `gemini-nano-banana-3` with `300s` timeouts, RGBA preservation in `writePngNormalized`, all 14 aspect ratios (including ultrawide `4:1`, `8:1`, `1:4`, `1:8`, `21:9`), `1K`/`2K`/`4K`/`8K` support, and removal of shut-down legacy `imagen-*` paths.
+  - **Native RGBA & Layered SVG Image CLI (`npx make-pictures image`):** Added `--transparent` (native alpha PNG cutouts), `--svg` (`task: "svg_layering"` editable multi-`<g>` vector SVGs with optional `--preview-out`), `--size=1K|2K|4K|8K`, `--refs` (up to 14 refs), `--thinking=minimal|medium|high`, and offline `--mock`.
+  - **AI Object Segmentation (`npx make-pictures cutout --ai`):** Added `--ai [--subject="..."] [--size=2K]` using Nano Banana 3 Object Segmentation (preserving input aspect ratios) routed through existing `detectInteriorAlphaHoles` + `#0F172A`/`#1E293B` Dark Checkerboard QA.
+  - **Layer Decomposition & Dense Visual Perception (`npx make-pictures assets decompose|maps`):** Added `assets decompose` (3–6 full-canvas PNG layers with original-background preservation outside dilated foreground masks, `layers.json`, and automatic QA contact sheet) and `assets maps` (lossless pixel-aligned `depth`, `normals`, and `instances` PNGs + `maps.json`).
+  - **Cinema Studio NB3 Upgrades:** Added `"transparent": true` on `cast.json`, `"masterSize": "8K"` + `"upscale": "2K"|"4K"|"8K"` (direct `task: "upscale"` with automatic `1K → 2K → 8K` two-stepping) in `cinema set`, Hard Mask-Based Editing (`startMask`/`endMask`) in `cinema keyframes`, asynchronous `--batch` (`:batchGenerateContent`, `-50%` cost) across `cast`/`set`/`keyframes`, and `stabilize.sharedBg` / `stabilize.autoCleanBg` (auto Layer 0 clean background plate) in `cinema render`.
+  - **60 FPS Remotion 2.5D/3D NB3 Components:** Added zero-`three` `<ParallaxPlate25D />` (`@make-pictures/remotion/kits/editorial-collage`) and `<DepthLayeredTitlePlate />` (`@make-pictures/remotion/kits/cinema`, depth-occluded typography between Layer 0 and foreground RGBA layers), plus `frontNormalMap`/`normalScale`/`frontDisplacementMap`/`displacementScale` on `<DeformableSheet3D />` (`@make-pictures/remotion/kits/tactile-3d`).
+- **Cinema Studio v4 Pipeline Upgrades:**
+  - **Stabilizer v4 (`stabilize_cinema_shot.py` + `stabilizer.ts`):** Ghost-free temporal background freeze (`bgFreeze`, `p95 - p05` activity gate), 5-frame DIS motion-compensated de-boil (`mcDeboil`), explicit `cameraMode` (`'auto' | 'static' | 'moving'`), and `lockRois` / `lockRoiSource` static-region anchoring.
+  - **Declarative 360° Optical Crop Angles (`cinema set` Phase 3):** Zero-cost deterministic FFmpeg Lanczos crop angles (`cropFrom` + normalized `crop: { x, y, w, h }`) inside `SetBible.cameraAngles`.
+  - **Keyframes v4 (`cinema keyframes`):** `ROOM TOPOLOGY LOCK` injection, `skipSetTopology` for macro cut-ins, `startFromKeyframe` anchored returns (allowing omitted `startPrompt`), and clean `first_last` `endRefs` isolation.
+  - **Audio A2 & Director Review:** Continuous looped `scene.music` (`loop: true` default), `alimiter=limit=0.72` true-peak ceiling, `Timecoded Dialogue Reference` (with inline expression tags stripped) and v4 stabilizer metrics inside `review.html`.
+- **Flagship Cinema Studio v4 Showreel (`examples/clockmakers-lantern`):** Added *The Clockmaker's Lantern* (`ClockmakersLantern`, 50s `60 FPS` hybrid Remotion composition demonstrating Cast & 360° Set Bibles, optical crops, `skipSetTopology`, `startFromKeyframe` + `first_last` transformation, Shot-Reverse-Shot `eleven_v4` lip-sync, and Stabilizer v4).
+- **Shared Camera Pose Synchronization (`DirectorCamera3D`):** Added `evaluatedPose` prop (discriminated union) so Three.js cameras and camera-locked `<ScreenGlassLayer3D>` meshes share the exact pose with zero seed drift.
+
+### Changed & Cleaned Up (Breaking Cleanup)
+- **Retired Legacy v2 & Overlapping Remotion Modules (~6,500 LOC removed):**
+  - Moved `StagePostProcessing3D` and `ContactShadowDisc3D` from `kits/vfx` into `@make-pictures/remotion/kits/tactile-3d` and retired `@make-pictures/remotion/kits/vfx` (fixing top-level `three`/`@react-three/fiber` leakage into 2D kits).
+  - Eliminated root-barrel `"../.."` imports across all 2D kits so no 2D subpath pulls `@remotion/media-utils` or `three`.
+  - Consolidated `EditorialDeskStage`, `VectorSceneStage2D`, and `DataStoryStage2D` onto shared `OpticalPaperStageBase`, and deduplicated `useOptionalRemotionFrame`.
+  - Removed unused legacy v2 exports: `PaperPopUpBook3D` (legacy book/backdrop props; `PopUpHinge3D` remains in `PaperCutout3D`), `ScenicCutoutMotifs` (`lunarMotifs`/`natureMotifs`), `Stylized3DCharacter`, `IsometricStudioEnvironment`, `IsometricScenicSet3D`, `RetroPcWindowStage2D`, `CameraRig`, `VoiceoverCaptionBar`, `utils/dialogue`, global `registerVoiceoverManifest`, and unpublished `kits/index.ts`.
+  - Cleaned `@make-pictures/remotion` `peerDependencies` (removed unused `@remotion/google-fonts`, `@remotion/zod-types`, and `lucide-react` runtime peer requirements; `SystemNode` uses a structural icon type).
+- **CLI & Repository Hygiene:**
+  - Removed legacy v2 `BASELINE_STUDIO_SFX` / `ensureBaselineStudioAssets`, `productions/` scans and directory, untracked 14 legacy `docs/superpowers/` plans/specs, removed obsolete v2 `docs/showcase/` images (`calcutta`, old `style-lab-grid.png`), and removed raw root `render:*` scripts that bypassed `-14 LUFS` mastering.
+  - Deduplicated style preset resolution (`resolveWorkspaceStylePreset`), `hasAudioStream`, and `computeCinemaTotalFrames`; removed redundant double `init` / triple `remotion skills add` in `onboard`.
+
+### Fixed
+- **Live Gemini Interactions API Schema (`gemini-client.ts`):** Added `steps[].content` (`type: "model_output"`) extraction alongside `outputs`, moved API keys out of `?key=` URL query strings into `x-goog-api-key` headers, and added `AbortSignal.timeout()` guards on Gemini HTTP requests.
+- **Cinema Pipeline Reliability:** Fixed unreachable `startInteractionId` fallback in `keyframes.ts`, guarded `master_wide` metadata reads in `set.ts` for crop-only runs, fixed `audio.ts` mixed fade/copy concat stream normalization & probed-duration music offset accumulation, stopped `export-remotion.ts` from copying unused `*_start.png` files into `public/`, and made `stabilizer.ts` JSON writes atomic.
+- **Cross-Platform & QA Fixes:** Added `shell: process.platform === 'win32'` on `.cmd` spawns (`render`, `init`, `onboard`, `create-make-pictures`, build/publish scripts), fixed `qa-contact-sheet.ts` / `audit-direction.ts` false-positive `0f` outro violations when `--duration` is omitted, and added `invalidate()` to `PaperCameraRig3D`.
+
+---
+
 ## [3.1.0] — 2026-12-04
 
 ### Added

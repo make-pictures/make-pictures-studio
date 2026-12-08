@@ -38,11 +38,6 @@ export {
 } from './VoiceoverTrack';
 
 export {
-  VoiceoverCaptionBar,
-  type VoiceoverCaptionBarProps,
-} from './VoiceoverCaptionBar';
-
-export {
   CURATED_VOICES,
   DEFAULT_ELEVENLABS_MODEL_ID,
   DEFAULT_VOICE_ID_BY_LANG,

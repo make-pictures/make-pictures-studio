@@ -1,12 +1,12 @@
 import React from 'react';
 import {
-  AbsoluteFill,
   OffthreadVideo,
   interpolate,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { FillLayer } from '../../FillLayer';
 import { useStudioStyle } from '../../style/StyleProvider';
 
 export interface CinemaShotPlateProps {
@@ -82,7 +82,7 @@ export const CinemaShotPlate: React.FC<CinemaShotPlateProps> = ({
   );
 
   if (cleanFirstFrame && frame <= 0) {
-    return <AbsoluteFill style={{ backgroundColor: resolvedBgColor }} />;
+    return <FillLayer style={{ backgroundColor: resolvedBgColor }} />;
   }
 
   const fadeStart = cleanFirstFrame ? 1 : 0;
@@ -106,7 +106,7 @@ export const CinemaShotPlate: React.FC<CinemaShotPlateProps> = ({
   }
 
   return (
-    <AbsoluteFill style={{ backgroundColor: resolvedBgColor }}>
+    <FillLayer style={{ backgroundColor: resolvedBgColor }}>
       <OffthreadVideo
         src={resolveCinemaVideoSrc(src)}
         muted={muted}
@@ -122,6 +122,6 @@ export const CinemaShotPlate: React.FC<CinemaShotPlateProps> = ({
         }}
       />
       {children}
-    </AbsoluteFill>
+    </FillLayer>
   );
 };

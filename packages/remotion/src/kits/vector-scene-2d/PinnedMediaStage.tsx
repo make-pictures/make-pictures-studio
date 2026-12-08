@@ -1,12 +1,12 @@
 import React from 'react';
 import { Img, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
 import {
-  ClippedSurfaceChrome,
   formatFontFamilyCss,
   getCardChromeStyle,
   getStyleSpringConfig,
   useStudioStyle,
-} from "../..";
+} from '../../style';
 
 export interface MediaPinSpec {
   id: string;

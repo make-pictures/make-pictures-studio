@@ -6,18 +6,18 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
-  ClippedSurfaceChrome,
   SPRING_PRESETS,
   formatFontFamilyCss,
   formatHeadingText,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioFontsReady,
   useStudioStyle,
   type StylePreset,
-} from "../..";
+} from '../../style';
 
 export interface BarRaceKeyframe {
   frame: number;

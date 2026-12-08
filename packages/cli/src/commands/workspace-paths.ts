@@ -306,7 +306,7 @@ Production & Audio/QA Toolkit for **Remotion 4 + AI Agents**.
   3. \`sound-and-music-design\` — ElevenLabs \`eleven_v4\`, \`dialogueInputs\`, native voices, PL/EN phonetics, \`SmartMusicBed\`, \`-14 LUFS\`
   4. \`kits-2d\` — \`editorial-collage\`, \`vector-scene-2d\`, \`motion-diagrams-2d\`, \`kinetic-typography\`, \`data-storytelling\`, \`product-frames\`
   5. \`kits-3d-and-kinematics\` — \`paper-diorama-3d\`, \`isometric-3d\`, \`tactile-3d\`, Disney kinematics, Shot DSL, OBB SAT 0-collision audit
-  6. \`cinema-storyboard-omni\` — \`make-pictures cinema\` (Cast/Set Bibles, NB2.1 keyframes, Omni 1.2 video, v3 6-DOF stabilizer, A2 \`-14 LUFS\`, \`kits/cinema\`)
+  6. \`cinema-storyboard-omni\` — \`make-pictures cinema\` (Cast/Set Bibles + optical crops, NB2.1 keyframes, Omni 1.2 video, Stabilizer v4, A2 \`-14 LUFS\`, \`kits/cinema\`)
 
 ## Core Invariants
 1. Preview and edit compositions in native \`npx remotion studio\` (\`src/Root.tsx\` with standard \`<Composition schema={...} defaultProps={...} />\`).

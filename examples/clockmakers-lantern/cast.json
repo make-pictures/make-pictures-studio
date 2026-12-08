@@ -1,0 +1,36 @@
+{
+  "styleId": "tactile-craft",
+  "stylePrompt": "Hand-painted 2.5D animated feature film character design sheet inspired by Klaus and Hugo, painterly gouache brushwork, clean charcoal ink outlines, warm amber rim lighting, neutral parchment studio backdrop, strictly no text, no labels, no letters.",
+  "characters": [
+    {
+      "id": "arthur",
+      "name": "Arthur (Master Clockmaker)",
+      "prompt": "Full-body character reference sheet of ARTHUR, a kindly British master clockmaker in his early 60s. Distinct iconic silhouette: tousled silver-white hair, bushy expressive silver eyebrows, neatly trimmed silver beard and mustache, warm gentle brown eyes behind round antique brass spectacles with a tiny hinged watchmaker's brass loupe flipped up on the right temple. Wearing a tailored olive-brown wool tweed waistcoat over a cream rolled-sleeve linen shirt, dark charcoal trousers, polished brown leather boots, and a worn cognac leather craftsman's half-apron holding tiny brass calipers. Front 3/4 view and side profile standing cleanly on a plain light warm parchment studio background, zero text or labels.",
+      "views": {
+        "closeup": {
+          "prompt": "Tight medium close-up expression portrait of the EXACT same kindly silver-bearded clockmaker Arthur (exact round brass spectacles with hinged right-side loupe, olive-brown tweed waistcoat, cream shirt collar, cognac apron strap) smiling warmly with gentle wonder, neutral warm parchment backdrop, zero text."
+        }
+      }
+    },
+    {
+      "id": "clara",
+      "name": "Clara (Clockmaker's Apprentice)",
+      "prompt": "Full-body character reference sheet of CLARA, a bright spirited 20-year-old clockmaker's apprentice. Distinct iconic silhouette: expressive large hazel eyes, warm freckled cheeks, wavy dark chestnut hair loosely braided over her left shoulder fastened with a tiny brass crescent hairpin. Wearing a cozy deep burgundy knit cardigan with rolled cuffs over a cream Peter-Pan-collared blouse, dark indigo work skirt, laced brown ankle boots, and a slate-blue canvas apprentice apron with a small brass key clipped at the waist. Front 3/4 view and side profile standing cleanly on a plain light warm parchment studio background, zero text or labels.",
+      "views": {
+        "closeup": {
+          "prompt": "Tight medium close-up expression portrait of the EXACT same young apprentice Clara (exact dark chestnut side braid with brass crescent hairpin, hazel eyes, burgundy cardigan over cream collar, slate-blue apron straps) smiling with bright delighted curiosity, neutral warm parchment backdrop, zero text."
+        }
+      }
+    },
+    {
+      "id": "pip",
+      "name": "Pip (Brass Clockwork Owl)",
+      "prompt": "Character reference sheet of PIP, a charming miniature handcrafted mechanical brass owl automaton (about 18 cm tall). Made of layered overlapping filigree antique-brass and blued-steel feather plates, cute rounded silhouette, oversized expressive warm glowing amber camera-aperture iris eyes, tiny articulated brass ear-tufts, delicate articulated copper talons, and a dainty ornate brass wind-up key protruding cleanly from the center of its back. Front 3/4 view and side view perched cleanly on a plain light warm parchment studio background, zero text or labels.",
+      "views": {
+        "closeup": {
+          "prompt": "Close-up detail study of the EXACT same miniature brass clockwork owl Pip (overlapping antique-brass and blued-steel feathers, glowing amber aperture-iris eyes, brass ear-tufts, back wind-up key) perched eagerly while gently holding a glowing faceted sapphire-cyan star-shaped crystal prism in its tiny brass beak, neutral warm parchment backdrop, zero text."
+        }
+      }
+    }
+  ]
+}

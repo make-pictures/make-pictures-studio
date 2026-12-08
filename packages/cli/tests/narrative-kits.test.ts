@@ -28,7 +28,6 @@ import {
   computeSafeSplitBounds,
 } from '../../remotion/src/kits/vector-scene-2d';
 import * as productFrames from '../../remotion/src/kits/product-frames';
-import * as kitsRoot from '../../remotion/src/kits/index';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -42,16 +41,6 @@ test('editorial-collage, vector-scene-2d, and @make-pictures/remotion/kits/* exp
   assert.equal(typeof StoryCard2D, 'function');
   assert.equal(typeof AnnotatedCallout2D, 'function');
   assert.equal(typeof ComparisonSplit2D, 'function');
-
-  assert.equal(kitsRoot.EditorialDeskStage, EditorialDeskStage);
-  assert.equal(kitsRoot.ChapterTitleCard, ChapterTitleCard);
-  assert.equal(kitsRoot.EditorialMediaCard, EditorialMediaCard);
-  assert.equal(kitsRoot.HighlightQuoteStage, HighlightQuoteStage);
-  assert.equal(kitsRoot.SplitStoryLayout, SplitStoryLayout);
-  assert.equal(kitsRoot.VectorSceneStage2D, VectorSceneStage2D);
-  assert.equal(kitsRoot.StoryCard2D, StoryCard2D);
-  assert.equal(kitsRoot.AnnotatedCallout2D, AnnotatedCallout2D);
-  assert.equal(kitsRoot.ComparisonSplit2D, ComparisonSplit2D);
 });
 
 test('computeSafeSplitBounds and computeSplitStoryVerticalBounds enforce 9:16 Golden Safe Box x in [40, 910], y in [220, 1380]', () => {
@@ -171,15 +160,19 @@ test('EditorialDeskStage, baryta/slide EditorialMediaCard, ink-brush HighlightQu
     path.resolve(__dirname, '../../remotion/src/kits/editorial-collage/EditorialDeskStage.tsx'),
     'utf8'
   );
+  const baseStageSrc = fs.readFileSync(
+    path.resolve(__dirname, '../../remotion/src/director/OpticalPaperStageBase.tsx'),
+    'utf8'
+  );
   assert.doesNotMatch(
     deskStageSrc,
     /Math\.random\s*\(/,
     'Forbidden Math.random() found in EditorialDeskStage.tsx'
   );
   assert.match(
-    deskStageSrc,
+    baseStageSrc,
     /frame\s*<=\s*0/,
-    'Expected Clean Frame 0 guard (frame <= 0) in EditorialDeskStage.tsx'
+    'Expected Clean Frame 0 guard (frame <= 0) in OpticalPaperStageBase.tsx'
   );
 
   for (const styleId of [
@@ -311,15 +304,18 @@ test('EditorialDeskStage, baryta/slide EditorialMediaCard, ink-brush HighlightQu
 
 test('VectorSceneStage2D, engraved StoryCard2D medallion, elbow AnnotatedCallout2D, and ComparisonSplit2D rack focus render cleanly across styles and 9:16', () => {
   assert.equal(typeof VectorSceneStage2D, 'function');
-  assert.equal(kitsRoot.VectorSceneStage2D, VectorSceneStage2D);
 
   const stageSrc = fs.readFileSync(
     path.resolve(__dirname, '../../remotion/src/kits/vector-scene-2d/VectorSceneStage2D.tsx'),
     'utf8'
   );
+  const baseStageSrc = fs.readFileSync(
+    path.resolve(__dirname, '../../remotion/src/director/OpticalPaperStageBase.tsx'),
+    'utf8'
+  );
   assert.doesNotMatch(stageSrc, /Math\.random\s*\(/);
   assert.doesNotMatch(stageSrc, /useRef\s*[<(]/);
-  assert.match(stageSrc, /frame\s*<=\s*0/);
+  assert.match(baseStageSrc, /frame\s*<=\s*0/);
 
   const storyCardSrc = fs.readFileSync(
     path.resolve(__dirname, '../../remotion/src/kits/vector-scene-2d/StoryCard2D.tsx'),
@@ -564,9 +560,6 @@ test('StoryCard2D enforces >= 18px floor & centered auto-height, HorizontalFeatu
   assert.equal(typeof HorizontalFeatureGrid2x2, 'function');
   assert.equal(typeof EditorialPanoramaTrack, 'function');
   assert.equal(typeof PinnedMediaStage, 'function');
-  assert.equal(kitsRoot.HorizontalFeatureGrid2x2, HorizontalFeatureGrid2x2);
-  assert.equal(kitsRoot.EditorialPanoramaTrack, EditorialPanoramaTrack);
-  assert.equal(kitsRoot.PinnedMediaStage, PinnedMediaStage);
   assert.equal(productFrames.PinnedMediaStage, PinnedMediaStage);
 
   // 1. StoryCard2D defaults: title 28px, subtitle 20px, badge 18px, justifyContent: center, height: auto, border-box

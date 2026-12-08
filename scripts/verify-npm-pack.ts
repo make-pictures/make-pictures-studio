@@ -303,7 +303,7 @@ function populateHermeticConsumerNodeModules(params: {
       entry.name === 'create-make-pictures' ||
       entry.name === '.bin' ||
       entry.name === '.cache' ||
-      entry.name.startsWith('.')
+      (entry.name.startsWith('.') && entry.name !== '.remotion')
     ) {
       continue;
     }
@@ -603,11 +603,9 @@ async function main(): Promise<void> {
             '@remotion/cli': '^4.0.545',
             '@remotion/bundler': '^4.0.545',
             '@remotion/renderer': '^4.0.545',
-            '@remotion/google-fonts': '^4.0.545',
             '@remotion/media-utils': '^4.0.545',
-            '@make-pictures/remotion': '^3.0.0',
-            '@make-pictures/cli': '^3.0.0',
-            'lucide-react': '^0.475.0',
+            '@make-pictures/remotion': '^3.1.0',
+            '@make-pictures/cli': '^3.1.0',
             zod: '^3.24.2',
           },
         },

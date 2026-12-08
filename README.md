@@ -1,15 +1,15 @@
 <p align="center">
-  <a href="https://make.pictures"><img src="./public/brand/make-pictures-logo.svg" alt="make.pictures — Production & Audio/QA Toolkit for Remotion + AI Agents" width="480" /></a>
+  <a href="https://make.pictures"><img src="./public/brand/make-pictures-logo.svg" alt="make.pictures — Production, AI Cinema & Audio/QA Toolkit for Remotion + AI Agents" width="480" /></a>
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@make-pictures/remotion"><img src="https://img.shields.io/badge/npm-v3.0.0-2563EB?style=for-the-badge&labelColor=0F172A" alt="npm v3.0.0" /></a>
+  <a href="https://www.npmjs.com/package/@make-pictures/remotion"><img src="https://img.shields.io/npm/v/@make-pictures/remotion?style=for-the-badge&labelColor=0F172A&color=2563EB&label=npm" alt="npm version" /></a>
   <img src="https://img.shields.io/badge/Remotion-4.0.545%2B_•_React_19-0096C7?style=for-the-badge&labelColor=0F172A" alt="Remotion 4 + React 19" />
   <img src="https://img.shields.io/badge/Audio-ElevenLabs_v4_•_-14_LUFS-7209B7?style=for-the-badge&labelColor=0F172A" alt="ElevenLabs v4 and -14 LUFS" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-FF2A85?style=for-the-badge&labelColor=0F172A" alt="MIT License" /></a>
 </p>
 
-<h3 align="center">Production &amp; Audio/QA Toolkit for Remotion + AI Agents.</h3>
+<h3 align="center">Production, AI Cinema &amp; Audio/QA Toolkit for Remotion + AI Agents.</h3>
 
 <p align="center">
   <a href="https://make.pictures">🌐 make.pictures</a> •
@@ -23,7 +23,7 @@
 ---
 
 > **Remotion is the engine and editing studio** (`npx remotion studio`, `remotion render`, `@remotion/player`).
-> **`make.pictures` is the production layer and director harness for AI agents:** 2D / 2.5D / 3D visual kits, 10 art-direction styles, ElevenLabs `eleven_v4` audio + `-14 LUFS` mastering, Remotion Elements, and a hard visual QA gate — with **zero lock-in**.
+> **`make.pictures` is the production layer and director harness for AI agents:** 2D / 2.5D / 3D visual kits, 10 art-direction styles, declarative **AI Cinema Studio** (Cast &amp; 360° Set Bibles, NB2.1 keyframes, Omni 1.2 video, Stabilizer v4), ElevenLabs `eleven_v4` audio + `-14 LUFS` mastering, Remotion Elements, and a hard visual QA gate — with **zero lock-in**.
 
 ## ⚡ Start with one prompt
 
@@ -40,18 +40,18 @@ Works seamlessly in **three modes**:
 
 ---
 
-## 🎨 Native Remotion Studio + `StyleLab` & Visual Kits (`v3.0.0`)
+## 🎥 Cinema Studio v4 + Native Remotion Studio (`60 FPS`)
+
+<p align="center">
+  <img src="./docs/showcase/cinema-clockmakers-lantern.jpg" alt="The Clockmaker's Lantern — Cinema Studio v4 Showreel rendered with Cast & 360° Set Bibles, optical crops, NB2.1 keyframes, Omni 1.2, Stabilizer v4, and 60 FPS Remotion hybrid export" width="840" />
+  <br />
+  <sub><strong>🎥 Cinema Studio v4 — <em>The Clockmaker's Lantern</em></strong> (<code>examples/clockmakers-lantern</code>) — Cast Bible, 360° Set Bible + deterministic optical crops, Shot-Reverse-Shot lip-sync (<code>eleven_v4</code>), <code>first_last</code> starlight transformation, Stabilizer v4, and 60 FPS hybrid export via <code>@make-pictures/remotion/kits/cinema</code>.</sub>
+</p>
 
 <p align="center">
   <a href="https://make.pictures"><img src="./docs/showcase/showreel-preview.gif" alt="make.pictures 49s Showreel — One Page, Five Worlds: Tactile 3D, 2D Product Flow, 2.5D Paper Cutouts, Soft-Clay 3D Dialogue &amp; Editorial Panorama" width="760" /></a>
   <br />
-  <sub>▶ <strong>49s Showreel — One Page, Five Worlds</strong> — <strong>Tactile 3D • 2D Product Flow • 2.5D Paper Cutouts • Soft-Clay 3D Dialogue • Editorial Panorama</strong> (watch with voice &amp; music at <a href="https://make.pictures">make.pictures</a>).</sub>
-</p>
-
-<p align="center">
-  <img src="./docs/showcase/style-lab-grid.png" alt="make.pictures Style Lab — preview 10 built-in styles across 2D, 2.5D and 3D spaces directly inside Remotion Studio" width="920" />
-  <br />
-  <sub><strong>🎨 Native <code>StyleLab</code> Composition</strong> (<code>@make-pictures/remotion/style-lab</code>) — switch <strong>2D / 2.5D / 3D</strong> spaces and <strong>10 built-in art direction presets</strong> directly inside Remotion Studio's Props panel at 60 FPS.</sub>
+  <sub>▶ <strong>49s Motion Graphics Showreel — One Page, Five Worlds</strong> — <strong>Tactile 3D • 2D Product Flow • 2.5D Paper Cutouts • Soft-Clay 3D Dialogue • Editorial Panorama</strong> (watch with voice &amp; music at <a href="https://make.pictures">make.pictures</a>).</sub>
 </p>
 
 ---
@@ -66,15 +66,11 @@ Works seamlessly in **three modes**:
 | **2.5D Paper Cutouts &amp; Dioramas (`paper-diorama-3d`)** | **Soft-Clay 3D &amp; Text-to-Dialogue (`isometric-3d`)** |
 | <img src="./docs/showcase/kit-paper-diorama-3d.png" alt="2.5D paper cutout cosmic diorama with pop-up moon and rocket" width="440" /> | <img src="./docs/showcase/kit-isometric-dialogue-3d.png" alt="Soft-Clay 3D studio scene with expressive multi-speaker Text-to-Dialogue" width="440" /> |
 
-<sub>10 tree-shakeable visual kits in `@make-pictures/remotion/kits/*` across **`2D` / `2.5D` / `3D`** (`editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `vfx`, `paper-diorama-3d`, `isometric-3d`, `tactile-3d`) — with optional 3D peer dependencies so 2D projects never install Three.js.</sub>
+<sub>10 tree-shakeable visual kits in `@make-pictures/remotion/kits/*` across **`2D` / `2.5D` / `3D` / `AI Cinema`** (`editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `paper-diorama-3d`, `isometric-3d`, `tactile-3d`, `cinema`) — with optional 3D peer dependencies so 2D and Cinema projects never install Three.js.</sub>
 
 ---
 
-## 🔄 How AI direction works in practice
-
-| 1. First prompt (rough 3D) | 2. Style experiment (flat 2D) | 3. Final 2.5D pop-up shot |
-| :---: | :---: | :---: |
-| <img src="./docs/showcase/stage1-v1-calcutta.jpg" alt="Stage 1: rough 3D draft" width="290" /> | <img src="./docs/showcase/stage2-v2-calcutta.jpg" alt="Stage 2: flat 2D attempt" width="290" /> | <img src="./docs/showcase/stage3-v8-calcutta.jpg" alt="Stage 3: final 2.5D paper cutout shot" width="290" /> |
+## 📺 Watch a full example film
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=IL4jrUKzkOA"><img src="./docs/showcase/thumbnail-en-1280x720.png" alt="Watch full example film on YouTube" width="640" /></a>
@@ -84,7 +80,7 @@ Works seamlessly in **three modes**:
 
 ---
 
-## 🛠️ For developers — 5 ways to use
+## 🛠️ For developers — 6 ways to use
 
 ```bash
 # 1. Start a fresh Remotion 4 + React 19 project
@@ -97,23 +93,29 @@ npx make-pictures init
 # 3. Embed inside an existing Next.js / Vite / SaaS repo
 npx make-pictures init --dir=videos
 
-# 4. Install tandem AI Agent Skills (official Remotion API + 5 lean make.pictures production skills)
+# 4. Run declarative AI Cinema pipeline (Cast & 360° Set Bibles -> NB2.1 -> Omni 1.2 -> Stabilizer v4 -> Remotion)
+npx make-pictures cinema init my-short --lang=en
+npx make-pictures cinema cast my-short && npx make-pictures cinema set my-short
+npx make-pictures cinema keyframes my-short --scene=s01 && npx make-pictures cinema render my-short --scene=s01
+npx make-pictures cinema export-remotion my-short --scene=s01
+
+# 5. Install tandem AI Agent Skills (official Remotion API + 6 lean make.pictures production skills)
 npx remotion skills add
 npx skills add make-pictures/make-pictures-studio
 
-# 5. Export or install standalone Remotion Elements (@remotion/studio-protocol)
+# 6. Export standalone Remotion Elements (@remotion/studio-protocol)
 npx make-pictures elements build --out=dist/elements
 ```
 
 <details>
-<summary><strong>📦 Packages &amp; CLI quick reference (<code>v3.0.0</code>)</strong></summary>
+<summary><strong>📦 Packages &amp; CLI quick reference</strong></summary>
 
 <br />
 
 | Package | Purpose |
 | :--- | :--- |
-| `@make-pictures/remotion` | Unified `60 FPS` runtime: 10 visual kits, 10 `StylePreset` worlds, `ContinuousSceneFlow`, Shot DSL cameras, Disney kinematics + 15-axis 3D SAT collision audit, `SmartMusicBed`, `SoundCue`, `<StyleLabComposition />`, and 7 Remotion Elements (`sideEffects: false`, zero-`three` root) |
-| `@make-pictures/cli` | Universal Remotion CLI: `onboard`, `init`, `new`, `audio` (`eleven_v4` TTS / Text-to-Dialogue / Music / SFX), `voices`, `image`, `cutout`, `assets`, native `selectComposition` `qa`, `-14 LUFS` `render`, `elements build`, plus 5 bundled `SKILL.md` modules |
+| `@make-pictures/remotion` | Unified `60 FPS` runtime: 10 visual kits (including `kits/cinema`), 10 `StylePreset` worlds, `ContinuousSceneFlow`, Shot DSL cameras, Disney kinematics + 15-axis 3D SAT collision audit, `SmartMusicBed`, `SoundCue`, `<StyleLabComposition />`, and 7 Remotion Elements (`sideEffects: false`, zero-`three` root &amp; 2D kits) |
+| `@make-pictures/cli` | Universal Remotion &amp; AI Cinema CLI: `onboard`, `init`, `new`, `audio` (`eleven_v4` TTS / Text-to-Dialogue / Music / SFX), `voices`, `image`, `cutout`, `assets`, `cinema` (Cast/Set/Keyframes/Render/Stabilizer v4/A2/Remotion export), native `selectComposition` `qa`, `-14 LUFS` `render`, `elements build`, plus 6 bundled `SKILL.md` modules |
 | `create-make-pictures` | Ultra-thin scaffolder for fresh Remotion 4 + React 19 projects with native `StyleLab` |
 
 | Command | Action |
@@ -124,6 +126,7 @@ npx make-pictures elements build --out=dist/elements
 | `npx make-pictures new <slug>` | Scaffold `src/videos/<slug>/` (`audio.json` + component) and register `<Composition>` in `src/Root.tsx` |
 | `npx make-pictures styles` | List 10 built-in &amp; custom `styles/*.style.json` presets (`style new <slug>` to fork) |
 | `npx make-pictures audio [slug]` | Generate word-aligned `eleven_v4` voiceovers, multi-speaker Text-to-Dialogue, music &amp; SFX (`--mock` offline) |
+| `npx make-pictures cinema <stage> <slug>` | Declarative AI Cinema (`init`, `cast`, `set`, `keyframes`, `render`, `audio`, `export-remotion`) with Stabilizer v4 &amp; `review.html` |
 | `npx make-pictures qa <Id>` | Native `selectComposition` Director QA gate &amp; Contact-Sheet PNG (`out/qa-<Id>.png`) with `9:16` safe zones |
 | `npx make-pictures render <Id>` | Export `60 FPS` MP4 (auto `--gl=angle` for 3D) mastered to `-14 LUFS` |
 | `npx make-pictures elements build` | Build `@remotion/studio-protocol` JSON/HTML payloads for all 7 flagship Remotion Elements |

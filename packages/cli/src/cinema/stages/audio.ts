@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { hasAudioStream } from '../../audio/master-loudness';
+import { execFfmpegChecked } from '../../utils/cli-helpers';
 import type {
   AudioCueRef,
   CinemaShot,
@@ -11,6 +13,7 @@ import type {
 } from '../schemas';
 import { writeReviewHtml } from './review-html';
 import {
+  extractExportedJson,
   loadCinemaProject,
   loadCinemaScene,
   loadSetBible,
@@ -40,6 +43,8 @@ export interface MixShotAudioA2Params {
   sceneMusic?: SceneMusic;
   shotStartInScene: number;
   isLastShot?: boolean;
+  /** Re-encode video with consistent BT.709 H.264 stream params so mixed fade/non-fade shots concat cleanly */
+  normalizeVideoStream?: boolean;
   studioDir: string;
   publicDir: string;
   slug: string;
@@ -79,28 +84,7 @@ export function probeDurationSec(filePath: string): number {
   return dur;
 }
 
-/**
- * Checks whether a media file contains at least one audio stream.
- */
-export function hasAudioStream(filePath: string): boolean {
-  const stdout = execFileSync(
-    'ffprobe',
-    [
-      '-v',
-      'error',
-      '-select_streams',
-      'a',
-      '-show_entries',
-      'stream=codec_type',
-      '-of',
-      'csv=p=0',
-      filePath,
-    ],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
-  ).trim();
-
-  return stdout.length > 0;
-}
+export { hasAudioStream };
 
 const KIND_TO_AUDIO_SUBDIR: Record<AudioCueKind, string> = {
   voiceover: 'voiceovers',
@@ -113,52 +97,6 @@ function getSubdirSearchOrder(kind?: AudioCueKind): string[] {
   if (!kind) return all;
   const primary = KIND_TO_AUDIO_SUBDIR[kind];
   return [primary, ...all.filter((dir) => dir !== primary)];
-}
-
-function extractExportedJson<T>(source: string, exportName: string): T | null {
-  const re = new RegExp(`export\\s+const\\s+${exportName}(?:\\s*:[^=]+)?\\s*=\\s*`);
-  const match = re.exec(source);
-  if (!match) return null;
-
-  let i = match.index + match[0].length;
-  while (i < source.length && /\s/.test(source[i])) i += 1;
-  if (source.startsWith('null', i)) return null;
-
-  const open = source[i];
-  if (open !== '{' && open !== '[') return null;
-  const close = open === '{' ? '}' : ']';
-
-  let depth = 0;
-  let inString = false;
-  let escaped = false;
-  for (let j = i; j < source.length; j += 1) {
-    const ch = source[j];
-    if (inString) {
-      if (escaped) {
-        escaped = false;
-      } else if (ch === '\\') {
-        escaped = true;
-      } else if (ch === '"') {
-        inString = false;
-      }
-      continue;
-    }
-    if (ch === '"') {
-      inString = true;
-    } else if (ch === open) {
-      depth += 1;
-    } else if (ch === close) {
-      depth -= 1;
-      if (depth === 0) {
-        try {
-          return JSON.parse(source.slice(i, j + 1)) as T;
-        } catch {
-          return null;
-        }
-      }
-    }
-  }
-  return null;
 }
 
 function lookupClipInAudioManifest(
@@ -306,7 +244,7 @@ function parseLoudnormStats(stderrText: string): LoudnormStats | null {
 }
 
 function buildLoudnormFilter(stats: LoudnormStats | null): string {
-  const limiter = 'alimiter=limit=0.85:attack=1:release=40:level=disabled';
+  const limiter = 'alimiter=limit=0.72:attack=1:release=40:level=disabled';
   if (!stats) {
     return `loudnorm=I=-14.0:TP=-2.2:LRA=11,${limiter}`;
   }
@@ -350,6 +288,7 @@ export function mixShotAudioA2(params: MixShotAudioA2Params): void {
     sceneMusic,
     shotStartInScene,
     isLastShot,
+    normalizeVideoStream = false,
     studioDir,
     publicDir,
     slug,
@@ -428,7 +367,11 @@ export function mixShotAudioA2(params: MixShotAudioA2Params): void {
     if (!fs.existsSync(mp)) {
       throw new Error(`Missing scene music file: ${mp}`);
     }
-    inputs.push('-i', mp);
+    if (sceneMusic.loop !== false) {
+      inputs.push('-stream_loop', '-1', '-i', mp);
+    } else {
+      inputs.push('-i', mp);
+    }
     const mStart = shotStartInScene;
     const mEnd = mStart + dur;
     const baseVol =
@@ -563,33 +506,31 @@ export function mixShotAudioA2(params: MixShotAudioA2Params): void {
       );
     }
 
-    const videoArgs: string[] =
-      vfParts.length > 0
-        ? [
-            '-vf',
-            vfParts.join(','),
-            '-c:v',
-            'libx264',
-            '-preset',
-            'medium',
-            '-crf',
-            '16',
-            '-pix_fmt',
-            'yuv420p',
-            '-colorspace',
-            'bt709',
-            '-color_primaries',
-            'bt709',
-            '-color_trc',
-            'bt709',
-            '-color_range',
-            'tv',
-          ]
-        : ['-c:v', 'copy'];
+    const shouldEncodeVideo = vfParts.length > 0 || normalizeVideoStream;
+    const videoArgs: string[] = shouldEncodeVideo
+      ? [
+          ...(vfParts.length > 0 ? ['-vf', vfParts.join(',')] : []),
+          '-c:v',
+          'libx264',
+          '-preset',
+          'medium',
+          '-crf',
+          '16',
+          '-pix_fmt',
+          'yuv420p',
+          '-colorspace',
+          'bt709',
+          '-color_primaries',
+          'bt709',
+          '-color_trc',
+          'bt709',
+          '-color_range',
+          'tv',
+        ]
+      : ['-c:v', 'copy'];
 
     // Pass 2: linear loudnorm + limiter + mux onto stabilized video
-    execFileSync(
-      'ffmpeg',
+    execFfmpegChecked(
       [
         '-y',
         '-v',
@@ -644,8 +585,7 @@ function concatMasterAndVerifyDecode(
   fs.writeFileSync(concatListPath, content, 'utf8');
 
   try {
-    execFileSync(
-      'ffmpeg',
+    execFfmpegChecked(
       [
         '-y',
         '-v',
@@ -727,12 +667,21 @@ export async function runCinemaAudioStage(
   const items: StagePlanItem[] = [];
   let offsetAcc = 0;
 
+  const hasAnyVideoFades = scene.shots.some(
+    (s) => (s.videoFadeInSec ?? 0) > 0 || (s.videoFadeOutSec ?? 0) > 0
+  );
+
   for (let i = 0; i < scene.shots.length; i += 1) {
     const shot = scene.shots[i];
     const isLastShot = i === scene.shots.length - 1;
     const stabMp4 = path.join(shotsDir, `${shot.shotId}_stab.mp4`);
     const finalMp4 = path.join(shotsDir, `${shot.shotId}_final.mp4`);
     shotFiles.push(finalMp4);
+
+    const probedDur =
+      !dryRun && fs.existsSync(stabMp4)
+        ? probeDurationSec(stabMp4)
+        : shot.durationSec;
 
     const shouldRun = !onlySet || onlySet.has(shot.shotId);
     if (!shouldRun) {
@@ -742,7 +691,7 @@ export async function runCinemaAudioStage(
         outPath: finalMp4,
         action: 'skip',
       });
-      offsetAcc += shot.durationSec;
+      offsetAcc += probedDur;
       continue;
     }
 
@@ -759,6 +708,7 @@ export async function runCinemaAudioStage(
         sceneMusic: scene.music,
         shotStartInScene: offsetAcc,
         isLastShot,
+        normalizeVideoStream: hasAnyVideoFades,
         studioDir: paths.workspace.studioDir,
         publicDir,
         slug: paths.slug,
@@ -773,7 +723,7 @@ export async function runCinemaAudioStage(
       action: 'generate',
     });
 
-    offsetAcc += shot.durationSec;
+    offsetAcc += probedDur;
   }
 
   const masterMp4 = path.join(sceneOutDir, `${scene.sceneId}-master.mp4`);
@@ -788,6 +738,7 @@ export async function runCinemaAudioStage(
       setBible,
       project,
       sceneOutDir,
+      productionDir: paths.productionDir,
     });
   }
 

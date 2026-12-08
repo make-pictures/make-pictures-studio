@@ -28,7 +28,7 @@ description: >-
 | **History, Culture, Culinary, Biography, Museum** | `2.5d` / `2d` | `editorial-collage` (+ `data-storytelling`) | `archival-chronicle` *(or custom era style)* | Parchment, terracotta & old gold, `Playfair Display`, `window-gobo` light, baryta mounts |
 | **Journalism, Science, Economics, Video Essays** | `2.5d` / `2d` | `editorial-collage` + `data-storytelling` | `editorial-press` | Warm magazine paper, `Fraunces` + `DM Sans`, `swiss-spatial` hierarchy, calm springs |
 | **SaaS Launch, Product Walkthrough, KPI** | `2d` | `vector-scene-2d` + `product-frames` | `minimal-product` or `glass-studio` | Clean `studio-macro` specular surfaces, `Plus Jakarta Sans` + `Inter`, crisp comparisons |
-| **Networking, Classic Computing, Dev Explainers** | `2d` | `motion-diagrams-2d` (`RetroPcWindowStage2D`) | `retro-pc` | CRT OS window chrome, phosphor cyan/green accents, `Space Grotesk` + `IBM Plex Mono` |
+| **Networking, Classic Computing, Dev Explainers** | `2d` | `motion-diagrams-2d` (`MotionDiagramStage2D` + `SystemNode`) | `retro-pc` | CRT OS palette, phosphor cyan/green accents, `Space Grotesk` + `IBM Plex Mono` |
 | **System Architecture, AI, DevOps, Security** | `2d` / `3d` | `motion-diagrams-2d` (+ `kinetic-typography`) | `cyber-telemetry` | Dark engineering blueprint (`isDark: true`), `darkroom-halation` + `optical-gate`, `glass-glow` |
 | **High-Retention 9:16 Reels, Manifestos** | `2d` | `kinetic-typography` + `vector-scene-2d` | `brutalist-poster` | Halftone backdrop, `risograph-poster`, uppercase `Syne`, `0px` sharp corners, hard offset shadows |
 | **Education, Courses, Math, Concept Breakdowns** | `2d` / `2.5d` | `vector-scene-2d` (+ `motion-diagrams-2d`) | `sketch-notebook` | Graph-paper grid, `Caveat` display + `DM Sans` body, `window-gobo` light |
@@ -97,17 +97,20 @@ npx make-pictures style new neapolitan-chronicle --from=archival-chronicle
 
 ## 6. Raster Asset Hygiene (`image`, `cutout`, `assets clean-scan|sheet`)
 
-- **Style-Anchored AI Illustrations (`npx make-pictures image`):**
+- **Style-Anchored AI Illustrations, Native RGBA & Layered SVGs (`npx make-pictures image`, Nano Banana 3):**
   ```bash
-  npx make-pictures image "<subject>" --style=<styleId> --out=public/images/<slug>/hero.png
+  npx make-pictures image "<subject>" --style=<styleId> --out=public/images/<slug>/hero.png [--aspect=16:9|1:1|4:1|...] [--size=1K|2K|4K|8K] [--transparent | --svg [--preview-out=<preview.png>]] [--refs=a.png,b.png] [--thinking=minimal|medium|high] [--mock]
   ```
-  Automatically prepends the style's `Base Style Anchor` and enforces **strictly zero text, letters, numbers, or signage** inside the raster image.
+  Calls `gemini-nano-banana-3` via Interactions API (`v1beta`, `Api-Revision: 2026-05-20`, Paid Tier `GEMINI_API_KEY`; `--mock` works offline), automatically prepends the style's `Base Style Anchor`, and enforces **strictly zero text, letters, numbers, or signage** inside rasters. Pass `--transparent` for native RGBA PNG cutouts (`<ImageCutout3D />`, `editorial-collage`), `--svg` (`task: "svg_layering"`) for editable multi-`<g>` vector SVGs (`vector-scene-2d`, `motion-diagrams-2d`), `--refs` for up to 14 reference images, and ultrawide ratios (`4:1`, `8:1`, `21:9`) for panoramic backdrops.
 - **Safe RGBA Cutouts (`npx make-pictures cutout` — NEVER Global White Thresholding!):**
   - **NEVER** apply global brightness thresholding (`rgb > 245 => alpha = 0` or `colorkey=white`) — it punches holes inside silver/white enclosures and highlights.
-  - Always run `npx make-pictures cutout <source.pdf|photo.png> --out=public/images/<slug>/subject.png` (extracts native PDF `/SMask` RGBA streams first, else **Exterior Border Flood-Fill** with `detectInteriorAlphaHoles`), and inspect the `#0F172A`/`#1E293B` Dark Checkerboard QA PNG via `read_file`.
-- **Archival Scans & Contact Sheet QA:**
+  - For PDFs and clean light-background photos, run offline `npx make-pictures cutout <source.pdf|photo.png> --out=public/images/<slug>/subject.png` (extracts native PDF `/SMask` RGBA streams first, else **Exterior Border Flood-Fill** with `detectInteriorAlphaHoles`).
+  - For complex backgrounds (editorial photography, hair, fur, foliage, glass), pass **`--ai [--subject="..."] [--size=2K]`** to use Nano Banana 3 Object Segmentation directly onto native RGBA PNG, automatically validated by the same `detectInteriorAlphaHoles` + `#0F172A`/`#1E293B` Dark Checkerboard QA PNG (always inspect via `read_file`).
+- **Archival Scans, Contact Sheets, Layer Decomposition & Dense Perception Maps (`assets`):**
   ```bash
   npx make-pictures assets clean-scan raw/plate.png --out=public/images/<slug>/plate-clean.png
   npx make-pictures assets sheet public/images/<slug> --out=out/qa-assets-<slug>.png
+  npx make-pictures assets decompose public/images/<slug>/hero.png --out-dir=public/images/<slug>/layers [--layers=4] [--size=2K] [--mock]
+  npx make-pictures assets maps public/images/<slug>/hero.png --out-dir=public/images/<slug>/maps [--types=depth,normals,instances] [--size=2K] [--mock]
   ```
-  `clean-scan` removes dark scanner corners/borders via Exterior Perimeter Flood-Fill (protecting interior ink 100%). Inspect the contact sheet with `read_file` and log external sources/licenses in `SOURCES.md`.
+  `clean-scan` removes dark scanner corners/borders via Exterior Perimeter Flood-Fill (protecting interior ink 100%). `assets decompose` splits any flat image into 3–6 full-canvas PNG layers (`layer_0_bg.png` inpainted background + RGBA foreground layers + `layers.json` + dark-checkerboard QA sheet) ready for `<ParallaxPlate25D />`, `<DepthLayeredTitlePlate />`, or `<ImageCutout3D />`. `assets maps` generates lossless pixel-aligned `depth`, `normals`, and `instances` PNGs for `<DeformableSheet3D frontNormalMap={...} frontDisplacementMap={...} />` dynamic 3D relighting. Inspect contact sheets with `read_file` and log external sources/licenses in `SOURCES.md`.

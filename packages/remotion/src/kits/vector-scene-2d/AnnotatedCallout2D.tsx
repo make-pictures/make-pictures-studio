@@ -1,13 +1,13 @@
 import React from 'react';
 import { FillLayer } from '../../FillLayer';
 import { spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
   formatFontFamilyCss,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioStyle,
-} from "../..";
+} from '../../style';
 
 export interface AnnotatedCallout2DProps {
   target: [number, number];

@@ -7,8 +7,17 @@ import {
   sha256Object,
   writeCacheEntry,
 } from '../cache';
-import { generateVideoOmni } from '../gemini-client';
-import { MAX_OMNI_IMAGES, type CinemaShot, type SetBible } from '../schemas';
+import {
+  decomposeImageLayersNB3,
+  generateVideoOmni,
+  type FetchLike,
+} from '../gemini-client';
+import {
+  MAX_OMNI_IMAGES,
+  type CinemaShot,
+  type SetBible,
+  type StabilizeCameraMode,
+} from '../schemas';
 import { stabilizeShot, type StabilizeMode } from '../stabilizer';
 import { runCinemaAudioStage } from './audio';
 import { writeReviewHtml } from './review-html';
@@ -38,6 +47,7 @@ export interface CinemaRenderOptions {
   skipAudio?: boolean;
   stabilizeModeOverride?: StabilizeMode;
   apiKey?: string;
+  fetchImpl?: FetchLike;
 }
 
 interface RenderJob {
@@ -52,7 +62,7 @@ interface RenderJob {
 /**
  * Runs the Cinema `render` stage: validates keyframes & Omni image cap (<= 6),
  * generates raw video clips via Gemini Omni (with SHA-256 cache), stabilizes each shot
- * via `stabilizeShot` (with SHA-256 cache v3), and runs the `audio` stage unless `skipAudio: true`.
+ * via `stabilizeShot` (with SHA-256 cache v4), and runs the `audio` stage unless `skipAudio: true`.
  */
 export async function runCinemaRenderStage(
   opts: CinemaRenderOptions
@@ -206,9 +216,69 @@ export async function runCinemaRenderStage(
     const stabEnabled = shot.stabilize?.enabled ?? true;
     const stabMode: StabilizeMode =
       opts.stabilizeModeOverride ?? shot.stabilize?.mode ?? 'auto';
+    const stabCameraMode: StabilizeCameraMode =
+      shot.stabilize?.cameraMode ??
+      (shot.motionPrompt.toUpperCase().includes('LOCKED-OFF STATIC TRIPOD')
+        ? 'static'
+        : 'auto');
+    const stabBgFreeze = shot.stabilize?.bgFreeze ?? 1.0;
+    const stabMcDeboil = shot.stabilize?.mcDeboil ?? 'on';
     const stabDeboil = stabEnabled
       ? (shot.stabilize?.deboil ?? 'mild')
       : 'off';
+    const stabLockRois = shot.stabilize?.lockRois ?? [];
+    const stabLockRoiSource = shot.stabilize?.lockRoiSource
+      ? resolveAssetRefPath(shot.stabilize.lockRoiSource, refBaseDirs)
+      : undefined;
+    const stabLockRoiSourceSha =
+      stabLockRoiSource && fs.existsSync(stabLockRoiSource)
+        ? sha256File(stabLockRoiSource)
+        : null;
+
+    let stabSharedBg = shot.stabilize?.sharedBg
+      ? resolveAssetRefPath(shot.stabilize.sharedBg, refBaseDirs)
+      : undefined;
+    if (stabSharedBg && !dryRun && !fs.existsSync(stabSharedBg)) {
+      throw new Error(
+        `Missing stabilize.sharedBg plate for shot "${shot.shotId}": ${stabSharedBg}`
+      );
+    }
+
+    if (!stabSharedBg && shot.stabilize?.autoCleanBg && stabEnabled) {
+      const cleanBgDir = path.join(shotsDir, `${shot.shotId}_clean_bg_layers`);
+      const cleanBgPng = path.join(cleanBgDir, 'layer_0_bg.png');
+      const cleanBgKey = sha256Object({
+        stage: 'stab-clean-bg',
+        shotId: shot.shotId,
+        startSha,
+        model: project.keyframeModel,
+        mock,
+      });
+      if (!dryRun && (force || !isCacheHit(cleanBgPng, cleanBgKey))) {
+        await decomposeImageLayersNB3({
+          apiKey: opts.apiKey,
+          inputPath: startPng,
+          outDir: cleanBgDir,
+          layerCount: 3,
+          imageSize: project.keyframeSize,
+          model: project.keyframeModel,
+          preserveOriginalBgOutsideFg: true,
+          mock,
+          fetchImpl: opts.fetchImpl,
+        });
+        writeCacheEntry(cleanBgPng, cleanBgKey, {
+          stage: 'stab-clean-bg',
+          shotId: shot.shotId,
+          startSha,
+        });
+      }
+      stabSharedBg = cleanBgPng;
+    }
+
+    const stabSharedBgSha =
+      stabSharedBg && fs.existsSync(stabSharedBg)
+        ? sha256File(stabSharedBg)
+        : null;
 
     const rawSha =
       fs.existsSync(rawMp4) && (!dryRun || omniCached)
@@ -217,11 +287,17 @@ export async function runCinemaRenderStage(
 
     const stabKey = sha256Object({
       stage: 'stab',
-      v: 3,
+      v: 4,
       rawSha,
       enabled: stabEnabled,
       mode: stabMode,
+      cameraMode: stabCameraMode,
+      bgFreeze: stabBgFreeze,
+      mcDeboil: stabMcDeboil,
       deboil: stabDeboil,
+      lockRois: stabLockRois,
+      lockRoiSourceSha: stabLockRoiSourceSha,
+      ...(stabSharedBgSha ? { sharedBgSha: stabSharedBgSha } : {}),
     });
 
     const stabCached =
@@ -232,15 +308,24 @@ export async function runCinemaRenderStage(
         outPath: stabMp4,
         enabled: stabEnabled,
         mode: stabMode,
+        cameraMode: stabCameraMode,
+        bgFreeze: stabBgFreeze,
+        mcDeboil: stabMcDeboil,
         deboil: stabDeboil,
+        lockRois: stabLockRois,
+        lockRoiSource: stabLockRoiSource,
+        sharedBg: stabSharedBg,
       });
       writeCacheEntry(stabMp4, stabKey, {
         stage: 'stab',
-        v: 3,
+        v: 4,
         sceneId: scene.sceneId,
         shotId: shot.shotId,
         enabled: stabEnabled,
         mode: stabMode,
+        cameraMode: stabCameraMode,
+        bgFreeze: stabBgFreeze,
+        mcDeboil: stabMcDeboil,
         deboil: stabDeboil,
       });
     }
@@ -276,6 +361,7 @@ export async function runCinemaRenderStage(
         setBible,
         project,
         sceneOutDir,
+        productionDir: paths.productionDir,
       });
     }
   }

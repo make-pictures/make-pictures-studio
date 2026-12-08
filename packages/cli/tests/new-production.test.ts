@@ -108,24 +108,9 @@ test('all 7 new-production kit scaffolds (PL & EN) generate 720-frame Continuous
         );
 
         if (kit === 'paper-diorama-3d') {
-          for (const motif of [
-            'SunburstArchCutout3D',
-            'MountainRangeCutout3D',
-            'CloudCanopyCutout3D',
-            'PineGroveCutout3D',
-            'AtelierDeskCutout3D',
-          ]) {
-            assert.match(
-              tsxSrc,
-              new RegExp(`<${motif}\\b`),
-              `Expected paper-diorama-3d scaffold to mount <${motif}>`
-            );
-          }
-          assert.doesNotMatch(
-            tsxSrc,
-            /<PaperCutout3D\b/,
-            'Expected paper-diorama-3d scaffold not to use raw rectangular PaperCutout3D text plaques'
-          );
+          assert.match(tsxSrc, /<DioramaStage3D\b/);
+          assert.match(tsxSrc, /<PaperCutout3D\b/);
+          assert.match(tsxSrc, /<PopUpHinge3D\b/);
         }
 
         if (kit === 'isometric-3d') {
@@ -184,7 +169,7 @@ test('--space=2d/2.5d/3d scaffolds (including --style=retro-pc, paper-diorama-3d
         slug: 'retro-space-2d',
         space: '2d' as const,
         style: 'retro-pc',
-        expectedPattern: /<RetroPcWindowStage2D\b/,
+        expectedPattern: /<MotionDiagramStage2D\b/,
         expectedStyleId: 'retro-pc',
       },
       {

@@ -5,10 +5,10 @@ export const BUILTIN_VISUAL_KIT_IDS = [
   'kinetic-typography',
   'data-storytelling',
   'product-frames',
-  'vfx',
   'paper-diorama-3d',
   'isometric-3d',
   'tactile-3d',
+  'cinema',
 ] as const;
 
 export type BuiltinVisualKitId = (typeof BUILTIN_VISUAL_KIT_IDS)[number];

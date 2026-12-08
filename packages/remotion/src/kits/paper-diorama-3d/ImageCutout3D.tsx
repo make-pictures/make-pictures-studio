@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { continueRender, delayRender } from 'remotion';
-import { hashToHex } from "../..";
+import { hashToHex } from '../../utils';
 import { PaperCutout3D } from './PaperCutout3D';
 
 export interface ImageCutout3DProps {

@@ -2,9 +2,10 @@
 name: kits-3d-and-kinematics
 description: >-
   Complete APIs and geometry/physics rules for 2.5D/3D kits and kinematics under
-  @make-pictures/remotion: kits/paper-diorama-3d (9 ScenicCutoutMotifs),
+  @make-pictures/remotion: kits/paper-diorama-3d (PaperCutout3D, ImageCutout3D),
   kits/isometric-3d (Soft-Clay Podcast Studio + SyncStudioIbl3D), kits/tactile-3d
-  (DeformableSheet3D, procedural PBR maps, DaylightArcRig3D, ScreenGlassLayer3D),
+  (DeformableSheet3D, procedural PBR maps, DaylightArcRig3D, ScreenGlassLayer3D,
+  StagePostProcessing3D, ContactShadowDisc3D),
   kinematics (Disney 12-principles + 15-axis OBB SAT auditSceneCollisions3D), and
   camera (DirectorCamera3D Shot DSL + computeCameraBasis3D).
 ---
@@ -18,14 +19,12 @@ description: >-
 
 ## 1. 2.5D Paper Diorama (`@make-pictures/remotion/kits/paper-diorama-3d`)
 
-Imports: `DioramaStage3D`, `PaperCutout3D`, `ImageCutout3D`, `PopUpHinge3D`, `PaperStageLighting3D`, `SCENIC_CUTOUT_INNER_MARGIN_PX`, `resolveScenicCutoutPalette`, plus all **9 painterly `ScenicCutoutMotifs`**:
-- **Nature & Atelier (1–5):** `SunburstArchCutout3D`, `MountainRangeCutout3D`, `CloudCanopyCutout3D`, `PineGroveCutout3D`, `AtelierDeskCutout3D`.
-- **Cosmic & Apollo 11 Lunar (6–9):** `StarryCosmosBackdropCutout3D`, `EarthriseCutout3D`, `LunarCraterRidgeCutout3D` (`ridgeVariant: 'far' | 'near'`), `LunarLanderCutout3D` (`thrusterIntensity: 0..1`).
+Imports: `DioramaStage3D`, `PaperCutout3D`, `ImageCutout3D`, `PopUpHinge3D`, `PaperCameraRig3D`, `PaperStageLighting3D`.
 
 ### Mandatory 2.5D Cutout Rules
 1. **Zero WebGL Z-Fighting (`Δz >= 0.45`):** Separate distinct scenic depth rows by **`>= 0.45`** world units (e.g., `z = -2.35, -1.80, -1.25, -0.70, -0.10`). Attached sub-parts require $\Delta z \ge \frac{\text{thickness}_A + \text{thickness}_B}{2} + 0.03$.
-2. **`PopUpHinge3D` Floor Pivot (`y = 0`):** Keep `anchor="bottom"` for standing floor cutouts; use `anchor="center"` for floating sky elements (`CloudCanopyCutout3D`, `EarthriseCutout3D`).
-3. **Canvas Margins & Polish `maxWidth`:** Inside custom `PaperCutout3D` `draw(ctx, w, h)`, keep **`34–38 px`** clear margin (`SCENIC_CUTOUT_INNER_MARGIN_PX = 38`) on all 4 edges so die-cut borders never clip flat, pass `maxWidth` to `ctx.fillText(...)`, and list every dynamic value in `cacheDeps={[...]}`.
+2. **`PopUpHinge3D` Floor Pivot (`y = 0`):** Keep `anchor="bottom"` for standing floor cutouts; use `anchor="center"` for floating sky elements.
+3. **Canvas Margins & Polish `maxWidth`:** Inside custom `PaperCutout3D` `draw(ctx, w, h)`, keep **`34–38 px`** clear margin on all 4 edges so die-cut borders never clip flat, pass `maxWidth` to `ctx.fillText(...)`, and list every dynamic value in `cacheDeps={[...]}`.
 4. **`PaperStageLighting3D` Presets:** Strictly `'daylight' | 'golden-hour' | 'indoor-study' | 'spotlight'` (`ACESFilmic` + `2048×2048` `PCFSoftShadowMap`).
 5. **Safe RGBA Extraction for `<ImageCutout3D />`:** Always run `npx make-pictures cutout <file> --out=...` (PDF `/SMask` or Exterior Border Flood-Fill — **never** global white thresholding `rgb > 245 => alpha = 0`) and inspect the `#0F172A`/`#1E293B` checkerboard QA PNG.
 
@@ -33,7 +32,7 @@ Imports: `DioramaStage3D`, `PaperCutout3D`, `ImageCutout3D`, `PopUpHinge3D`, `Pa
 
 ## 2. 3D Soft-Clay, Spatial IBL & Isometric Studio (`@make-pictures/remotion/kits/isometric-3d`)
 
-Imports: `StudioHdrRig3D`, `resolveStudioHdrRigSpec`, `PodcastStudioSet3D`, `computePodcastStudioLayout`, `ClayCharacter3D`, `computeClayBlinkProgress`, `resolvePhysicalFinishProps`, `IsometricStage3D`, `IsometricScenicSet3D`, `Stylized3DCharacter`, `computeScenicRoomTokens`, `resolveIsometricMaterialPreset`, `computeIsometricLightRig`.
+Imports: `StudioHdrRig3D`, `resolveStudioHdrRigSpec`, `PodcastStudioSet3D`, `computePodcastStudioLayout`, `ClayCharacter3D`, `computeClayBlinkProgress`, `resolvePhysicalFinishProps`, `IsometricStage3D`, `resolveIsometricMaterialPreset`, `computeIsometricLightRig`.
 
 - **Flagship `--space=3d` Stack (`<StudioHdrRig3D />` + `<PodcastStudioSet3D />` + `<ClayCharacter3D />`):**
   - `<StudioHdrRig3D preset={resolveStyleMaterial3D(style).studioHdr} />` (`'warm-softbox' | 'clean-atelier' | 'neon-grid'`) mounts `<SyncStudioIbl3D />` synchronously on Frame 1 under `frameloop="never"` (zero remote CDN `.hdr` fetches!).
@@ -49,7 +48,7 @@ Imports: `StudioHdrRig3D`, `resolveStudioHdrRigSpec`, `PodcastStudioSet3D`, `com
 
 ## 3. Tactile 3D Sheets, Sync IBL, Procedural PBR & Daylight Arc (`@make-pictures/remotion/kits/tactile-3d`)
 
-Imports: `DeformableSheet3D`, `SHEET_MATERIAL_FINISHES`, `computeGridAtlasUvRect`, `usePreloadedTextures3D`, `SyncStudioIbl3D`, `DEFAULT_STUDIO_IBL_PANELS`, `getProceduralPbrMaps`, `disposeProceduralPbrMaps`, `DaylightArcRig3D`, `evaluateTimeOfDayLighting`, `ScreenGlassLayer3D`, `ScreenGlassSlot`. (Pair with `StagePostProcessing3D` & `ContactShadowDisc3D` from `@make-pictures/remotion/kits/vfx`.)
+Imports: `DeformableSheet3D`, `SHEET_MATERIAL_FINISHES`, `computeGridAtlasUvRect`, `usePreloadedTextures3D`, `SyncStudioIbl3D`, `DEFAULT_STUDIO_IBL_PANELS`, `getProceduralPbrMaps`, `disposeProceduralPbrMaps`, `DaylightArcRig3D`, `evaluateTimeOfDayLighting`, `ScreenGlassLayer3D`, `ScreenGlassSlot`, `StagePostProcessing3D`, `ContactShadowDisc3D`.
 
 - **`<DeformableSheet3D />`:** Multi-segment rounded 3D physical sheet with GPU vertex bending (`deform={{ bendX, bendY, twist, cornerWhip, velocityStretch }}`) and synchronized curved **`customDepthMaterial`** (no flat-shadow detachment).
   - Finishes (`SHEET_MATERIAL_FINISHES`): `'parchment-matte'`, `'woodblock-cotton'`, `'linen-glaze'`, `'cyanotype-blueprint'`, `'xray-neon'`.

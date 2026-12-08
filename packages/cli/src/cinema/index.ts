@@ -107,17 +107,17 @@ Subcommands:
   init <slug> [--title="..."] [--style=tactile-craft] [--aspect=16:9|9:16] [--lang=en|pl] [--force] [--dir=<subdir>]
       Scaffold src/videos/<slug>/{cinema.json,cast.json,sets/main.json,scenes/s01.json,audio.json}
 
-  cast <slug> [--only=id1,id2] [--concurrency=4] [--dry-run] [--mock] [--force] [--dir=<subdir>]
-      Generate character Bible base sheets + views chained via previous_interaction_id
+  cast <slug> [--only=id1,id2] [--concurrency=4] [--batch] [--dry-run] [--mock] [--force] [--dir=<subdir>]
+      Generate character Bible base sheets + views chained via previous_interaction_id (--batch uses Gemini Batch API -50% cost)
 
-  set <slug> [--set=main] [--only=angle1] [--concurrency=4] [--dry-run] [--mock] [--force] [--dir=<subdir>]
-      Generate location master_wide + cameraAngles chained via previous_interaction_id
+  set <slug> [--set=main] [--only=angle1] [--concurrency=4] [--batch] [--dry-run] [--mock] [--force] [--dir=<subdir>]
+      Generate location master_wide (supports masterSize: "8K") + AI cameraAngles + deterministic optical crops (optional NB3 upscale)
 
-  keyframes <slug> [--scene=s01] [--only=s01_01] [--concurrency=4] [--dry-run] [--mock] [--force] [--dir=<subdir>]
-      Generate start/end keyframes (<= 14 refs) and write interactive review.html
+  keyframes <slug> [--scene=s01] [--only=s01_01] [--concurrency=4] [--batch] [--dry-run] [--mock] [--force] [--dir=<subdir>]
+      Generate start/end keyframes (<= 14 refs, skipSetTopology, startFromKeyframe, startMask/endMask hard-mask edits) and write review.html
 
   render <slug> [--scene=s01] [--only=s01_01] [--concurrency=3] [--stabilize=auto|opencv|ffmpeg] [--skip-audio] [--dry-run] [--mock] [--force] [--dir=<subdir>]
-      Render Omni video shots (<= 6 images), stabilize, and run A2 audio mix + concat
+      Render Omni video shots (<= 6 images), stabilize (v4), and run A2 audio mix + concat
 
   audio <slug> [--scene=s01] [--only=s01_01] [--dry-run] [--mock] [--dir=<subdir>]
       Re-mix A2 voiceover/SFX/music (-14 LUFS), concat <sceneId>-master.mp4, verify DECODE_OK
@@ -165,6 +165,7 @@ export async function runCinemaCommand(
   const dryRun = Boolean(flags['dry-run']);
   const mock = Boolean(flags.mock);
   const force = Boolean(flags.force);
+  const batch = Boolean(flags.batch);
   const only = getStringFlag(flags, 'only');
   const concurrency = parsePositiveIntFlag(flags, 'concurrency');
 
@@ -209,6 +210,7 @@ export async function runCinemaCommand(
         dryRun,
         mock,
         force,
+        batch,
         concurrency,
       });
       printStagePlanResult(res, asJson);
@@ -230,6 +232,7 @@ export async function runCinemaCommand(
         dryRun,
         mock,
         force,
+        batch,
         concurrency,
       });
       printStagePlanResult(res, asJson);
@@ -251,6 +254,7 @@ export async function runCinemaCommand(
         dryRun,
         mock,
         force,
+        batch,
         concurrency,
       });
       printStagePlanResult(res, asJson);

@@ -1,6 +1,6 @@
 # PaperDioramaDemo ("Skyward: Paper Rocket Ascent") Visual Asset Sources
 
-All 5 layered paper-craft cutout illustrations for `examples/paper-diorama` (`PaperDioramaDemo`) were generated specifically for this demo in a cohesive warm gouache & paper-cutout diorama palette (warm ivory `#FAF5EA`, terracotta `#C2573A`, brushed brass `#C9933B`, archival slate/indigo `#23395B`) with **zero embedded text, letters, numbers, or watermarks**, and cut out exclusively via `@make-pictures/cli` Exterior Border Flood-Fill (`npm run cutout`):
+All 6 layered paper-craft cutout illustrations for `examples/paper-diorama` (`PaperDioramaDemo`) were generated specifically for this demo in a cohesive warm gouache & paper-cutout diorama palette (warm ivory `#FAF5EA`, terracotta `#C2573A`, brushed brass `#C9933B`, archival slate/indigo `#23395B`) with **zero embedded text, letters, numbers, or watermarks**, and cut out exclusively via `@make-pictures/cli` Exterior Border Flood-Fill (`npm run cutout`):
 
 | Asset | Dimensions | Layer / Purpose | Processing Pipeline | Cutout Metrics | QA Verification |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -14,4 +14,4 @@ All 5 layered paper-craft cutout illustrations for `examples/paper-diorama` (`Pa
 ## Generation & Verification Notes
 - Raw illustrations were synthesized via the Antigravity `image-generator` pipeline on pure `#FFFFFF` backgrounds (zero text/labels/watermarks) and converted losslessly to PNG before `@make-pictures/cli` Exterior Border Flood-Fill cutout processing.
 - Temporary `raw/` folder was removed after QA verification.
-- Every cutout was inspected individually on `#0F172A`/`#1E293B` dark checkerboards (`out/qa-diorama-cutout-*.png`) and together on the directory contact sheet (`out/qa-diorama-assets.png`): `holeCount: 0` across all 5 assets, crisp silhouettes, zero white halo fringe, and zero embedded raster text.
+- Every cutout was inspected individually on `#0F172A`/`#1E293B` dark checkerboards (`out/qa-diorama-cutout-*.png`) and together on the directory contact sheet (`out/qa-diorama-assets.png`): `holeCount: 0` across all 6 assets, crisp silhouettes, zero white halo fringe, and zero embedded raster text.

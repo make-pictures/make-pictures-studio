@@ -5,7 +5,7 @@ import {
   getStyleSpringConfig,
   useStudioFontsReady,
   useStudioStyle,
-} from "../..";
+} from '../../style';
 import { FrameMedia, type FrameMediaProps } from './frameMedia';
 
 export interface BrowserFrameProps extends FrameMediaProps {

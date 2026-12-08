@@ -1,40 +1,13 @@
 import type { SceneVoiceoverData, WordTimestamp } from '../types/scene';
 
-const REGISTERED_VOICEOVER_MANIFEST: Record<string, SceneVoiceoverData> = {};
-
 /**
- * Registers additional scene voiceover records (e.g. from video audio manifests)
- * into the shared runtime lookup table used by Remotion Studio and helper utilities.
- */
-export function registerVoiceoverManifest(
-  manifest?: Record<string, SceneVoiceoverData> | null
-): void {
-  if (!manifest) return;
-  for (const [sceneId, data] of Object.entries(manifest)) {
-    if (data && typeof data === 'object') {
-      REGISTERED_VOICEOVER_MANIFEST[sceneId] = data;
-    }
-  }
-}
-
-export function getRegisteredVoiceoverManifest(): Record<
-  string,
-  SceneVoiceoverData
-> {
-  return REGISTERED_VOICEOVER_MANIFEST;
-}
-
-/**
- * Retrieves the voiceover data for a scene by ID.
+ * Retrieves the voiceover data for a scene by ID from an explicit manifest.
  */
 export function getSceneVoiceover(
   sceneId: string,
   manifest?: Record<string, SceneVoiceoverData>
 ): SceneVoiceoverData | undefined {
-  if (manifest && manifest[sceneId]) {
-    return manifest[sceneId];
-  }
-  return REGISTERED_VOICEOVER_MANIFEST[sceneId];
+  return manifest?.[sceneId];
 }
 
 /**

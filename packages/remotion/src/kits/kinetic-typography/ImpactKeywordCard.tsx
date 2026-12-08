@@ -5,18 +5,18 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
-  ClippedSurfaceChrome,
   SPRING_PRESETS,
   formatFontFamilyCss,
   formatHeadingText,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioFontsReady,
   useStudioStyle,
   type StyleTypographyGrammar,
-} from "../..";
+} from '../../style';
 
 export interface ImpactKeywordCardProps {
   /** Primary bold statement (keep concise: 2–4 words per AGENTS.md) */

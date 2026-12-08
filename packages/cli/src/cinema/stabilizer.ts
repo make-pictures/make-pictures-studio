@@ -2,14 +2,20 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { StabilizeConfig } from './schemas';
+import { execFfmpegChecked } from '../utils/cli-helpers';
+import type {
+  StabilizeCameraMode,
+  StabilizeConfig,
+  StabilizeMcDeboil,
+  StabilizeRoi,
+} from './schemas';
 
 export type StabilizeMode = StabilizeConfig['mode'];
 export type DeboilPreset = StabilizeConfig['deboil'];
 
 export const DEBOIL_FILTER_PRESETS: Record<DeboilPreset, string> = {
   off: '',
-  mild: 'atadenoise=0a=0.05:0b=0.11:1a=0.05:1b=0.11:2a=0.05:2b=0.11:s=9',
+  mild: 'atadenoise=0a=0.04:0b=0.09:1a=0.04:1b=0.09:2a=0.04:2b=0.09:s=7',
   medium: 'atadenoise=0a=0.06:0b=0.14:1a=0.06:1b=0.14:2a=0.06:2b=0.14:s=11',
 };
 
@@ -19,22 +25,33 @@ export interface StabilizeShotOptions {
   auditJsonPath?: string;
   enabled?: boolean;
   mode?: StabilizeMode;
+  cameraMode?: StabilizeCameraMode;
+  bgFreeze?: number;
+  mcDeboil?: StabilizeMcDeboil;
   deboil?: DeboilPreset;
+  lockRois?: StabilizeRoi[];
+  lockRoiSource?: string;
+  sharedBg?: string;
   crf?: number;
   /** Optional override for unit testing uv detection without mutating PATH. */
   hasUv?: () => boolean;
 }
 
 export interface StabilizeAuditSummary {
-  backend: 'opencv_v3' | 'ffmpeg_fallback' | 'bypass';
+  backend: 'opencv_v4' | 'opencv_v3' | 'ffmpeg_fallback' | 'bypass';
   version?: string;
   enabled?: boolean;
   deboil?: DeboilPreset;
   in?: string;
   out?: string;
   camera_mode?: string;
+  bg_freeze?: number;
+  mc_deboil?: StabilizeMcDeboil;
+  mad_reduction_pct?: number;
+  residual_adj_tx_std_px?: number;
   residual_corner_jitter_mean_px?: number;
   residual_corner_jitter_max_px?: number;
+  moving_zone_ghost_p99?: number;
   [key: string]: unknown;
 }
 
@@ -86,7 +103,9 @@ function defaultAuditPath(outPath: string): string {
 
 function writeJsonAtomic(filePath: string, payload: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  fs.renameSync(tmpPath, filePath);
 }
 
 export function stabilizeShot(
@@ -111,7 +130,7 @@ export function stabilizeShot(
     const summary: StabilizeAuditSummary = {
       backend: 'bypass',
       enabled: false,
-      version: 'v3',
+      version: 'v4',
       in: inPath,
       out: outPath,
     };
@@ -120,7 +139,15 @@ export function stabilizeShot(
   }
 
   const mode: StabilizeMode = opts.mode ?? 'auto';
+  const cameraMode: StabilizeCameraMode = opts.cameraMode ?? 'auto';
+  const bgFreeze = opts.bgFreeze ?? 1.0;
+  const mcDeboil: StabilizeMcDeboil = opts.mcDeboil ?? 'on';
   const deboil: DeboilPreset = opts.deboil ?? 'mild';
+  const lockRois = opts.lockRois ?? [];
+  const lockRoiSource = opts.lockRoiSource
+    ? path.resolve(opts.lockRoiSource)
+    : undefined;
+  const sharedBg = opts.sharedBg ? path.resolve(opts.sharedBg) : undefined;
   const crf = opts.crf ?? 16;
   const uvAvailable = (opts.hasUv ?? hasUvBinary)();
 
@@ -133,29 +160,45 @@ export function stabilizeShot(
   if ((mode === 'auto' && uvAvailable) || mode === 'opencv') {
     const scriptPath = resolveStabilizerScriptPath();
     fs.mkdirSync(path.dirname(auditJsonPath), { recursive: true });
-    execFileSync(
-      'uv',
-      [
-        'run',
-        '--with',
-        'numpy',
-        '--with',
-        'opencv-python-headless',
-        'python3',
-        scriptPath,
-        '--in',
-        inPath,
-        '--out',
-        outPath,
-        '--deboil',
-        deboil,
-        '--crf',
-        String(crf),
-        '--audit-json',
-        auditJsonPath,
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' }
-    );
+    const pyArgs = [
+      'run',
+      '--with',
+      'numpy',
+      '--with',
+      'opencv-python-headless',
+      'python3',
+      scriptPath,
+      '--in',
+      inPath,
+      '--out',
+      outPath,
+      '--camera-mode',
+      cameraMode,
+      '--bg-freeze',
+      String(bgFreeze),
+      '--mc-deboil',
+      mcDeboil,
+      '--deboil',
+      deboil,
+      '--crf',
+      String(crf),
+      '--audit-json',
+      auditJsonPath,
+    ];
+    for (const roi of lockRois) {
+      pyArgs.push('--lock-roi', roi.join(','));
+    }
+    if (lockRoiSource && fs.existsSync(lockRoiSource)) {
+      pyArgs.push('--lock-roi-source', lockRoiSource);
+    }
+    if (sharedBg && fs.existsSync(sharedBg)) {
+      pyArgs.push('--shared-bg', sharedBg);
+    }
+
+    execFileSync('uv', pyArgs, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+    });
 
     if (fs.existsSync(auditJsonPath)) {
       return JSON.parse(
@@ -164,8 +207,11 @@ export function stabilizeShot(
     }
 
     const fallbackSummary: StabilizeAuditSummary = {
-      backend: 'opencv_v3',
-      version: 'v3',
+      backend: 'opencv_v4',
+      version: 'v4',
+      camera_mode: cameraMode,
+      bg_freeze: bgFreeze,
+      mc_deboil: mcDeboil,
       deboil,
       in: inPath,
       out: outPath,
@@ -204,14 +250,14 @@ export function stabilizeShot(
     outPath
   );
 
-  execFileSync('ffmpeg', ffmpegArgs, {
+  execFfmpegChecked(ffmpegArgs, {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
   const summary: StabilizeAuditSummary = {
     backend: 'ffmpeg_fallback',
     deboil,
-    version: 'v3',
+    version: 'v4',
     in: inPath,
     out: outPath,
   };

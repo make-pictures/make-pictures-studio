@@ -7,7 +7,13 @@ import {
   sha256Object,
   writeCacheEntry,
 } from '../cache';
-import { generateKeyframeNB21 } from '../gemini-client';
+import {
+  generateImagesBatchNB3,
+  generateKeyframeNB21,
+  isChainableInteractionId,
+  type BatchImageRequestItem,
+  type FetchLike,
+} from '../gemini-client';
 import { MAX_NB21_REFS, resolveStylePrompt } from '../schemas';
 import {
   dedupePaths,
@@ -30,8 +36,10 @@ export interface CinemaCastOptions {
   dryRun?: boolean;
   mock?: boolean;
   force?: boolean;
+  batch?: boolean;
   concurrency?: number;
   apiKey?: string;
+  fetchImpl?: FetchLike;
 }
 
 function combinePrompt(stylePrompt: string, bodyPrompt: string): string {
@@ -54,6 +62,7 @@ export async function runCinemaCastStage(
   const dryRun = Boolean(opts.dryRun);
   const mock = Boolean(opts.mock);
   const force = Boolean(opts.force);
+  const batch = Boolean(opts.batch);
   const concurrency = Math.max(1, opts.concurrency ?? 4);
   const onlySet = parseOnlyFilter(opts.only);
 
@@ -85,6 +94,12 @@ export async function runCinemaCastStage(
     return viewRequested;
   });
 
+  const basePendingBatch: Array<{
+    req: BatchImageRequestItem;
+    cacheKey: string;
+    charId: string;
+  }> = [];
+
   const baseItems = await runPool(baseCharacters, concurrency, async (char) => {
     const outPath = path.join(paths.castOutDir, `${char.id}.png`);
     const resolvedRefs = dedupePaths(
@@ -96,6 +111,7 @@ export async function runCinemaCastStage(
       );
     }
 
+    const isTransparent = Boolean(char.transparent ?? castBible.transparent);
     const fullPrompt = combinePrompt(stylePrompt, char.prompt);
     const cacheKey = sha256Object({
       stage: 'cast-base',
@@ -103,6 +119,7 @@ export async function runCinemaCastStage(
       model: project.keyframeModel,
       aspectRatio: project.aspectRatio,
       imageSize: project.keyframeSize,
+      ...(isTransparent ? { transparent: true } : {}),
       prompt: fullPrompt,
       refs: hashRefFiles(resolvedRefs),
       mock,
@@ -120,21 +137,40 @@ export async function runCinemaCastStage(
     }
 
     if (!dryRun) {
-      await generateKeyframeNB21({
-        apiKey: opts.apiKey,
-        prompt: fullPrompt,
-        outPath,
-        aspectRatio: project.aspectRatio,
-        imageSize: project.keyframeSize,
-        model: project.keyframeModel,
-        refs: resolvedRefs,
-        mock,
-        mockLabel: `cast:${char.id}`,
-      });
-      writeCacheEntry(outPath, cacheKey, {
-        stage: 'cast-base',
-        characterId: char.id,
-      });
+      if (batch) {
+        basePendingBatch.push({
+          charId: char.id,
+          cacheKey,
+          req: {
+            key: `cast-base:${char.id}`,
+            prompt: fullPrompt,
+            outPath,
+            aspectRatio: project.aspectRatio,
+            imageSize: project.keyframeSize,
+            background: isTransparent ? 'transparent' : undefined,
+            refs: resolvedRefs,
+            mockLabel: `cast:${char.id}`,
+          },
+        });
+      } else {
+        await generateKeyframeNB21({
+          apiKey: opts.apiKey,
+          prompt: fullPrompt,
+          outPath,
+          aspectRatio: project.aspectRatio,
+          imageSize: project.keyframeSize,
+          background: isTransparent ? 'transparent' : undefined,
+          model: project.keyframeModel,
+          refs: resolvedRefs,
+          mock,
+          mockLabel: `cast:${char.id}`,
+          fetchImpl: opts.fetchImpl,
+        });
+        writeCacheEntry(outPath, cacheKey, {
+          stage: 'cast-base',
+          characterId: char.id,
+        });
+      }
     }
 
     return {
@@ -147,6 +183,24 @@ export async function runCinemaCastStage(
     };
   });
 
+  if (!dryRun && batch && basePendingBatch.length > 0) {
+    await generateImagesBatchNB3({
+      apiKey: opts.apiKey,
+      model: project.keyframeModel,
+      displayName: `cinema-cast-base-${paths.slug}`,
+      items: basePendingBatch.map((b) => b.req),
+      mock,
+      fetchImpl: opts.fetchImpl,
+    });
+    for (const entry of basePendingBatch) {
+      writeCacheEntry(entry.req.outPath, entry.cacheKey, {
+        stage: 'cast-base',
+        characterId: entry.charId,
+        batch: true,
+      });
+    }
+  }
+
   items.push(...baseItems);
 
   // Phase 2: Character views chained via previous_interaction_id
@@ -157,11 +211,13 @@ export async function runCinemaCastStage(
     prompt: string;
     refs: string[];
     baseOutPath: string;
+    transparent: boolean;
   }
 
   const viewTasks: ViewTask[] = [];
   for (const char of baseCharacters) {
     const baseOutPath = path.join(paths.castOutDir, `${char.id}.png`);
+    const isTransparent = Boolean(char.transparent ?? castBible.transparent);
     for (const [viewName, viewSpec] of Object.entries(char.views ?? {})) {
       if (
         onlySet &&
@@ -186,9 +242,17 @@ export async function runCinemaCastStage(
         prompt: viewSpec.prompt,
         refs: resolvedRefs,
         baseOutPath,
+        transparent: isTransparent,
       });
     }
   }
+
+  const viewPendingBatch: Array<{
+    req: BatchImageRequestItem;
+    cacheKey: string;
+    task: ViewTask;
+    previousInteractionId?: string;
+  }> = [];
 
   const viewItems = await runPool(viewTasks, concurrency, async (task) => {
     const outPath = path.join(
@@ -196,10 +260,20 @@ export async function runCinemaCastStage(
       `${task.charId}_${task.viewName}.png`
     );
     const fullPrompt = combinePrompt(stylePrompt, task.prompt);
-    const previousInteractionId = dryRun
-      ? undefined
-      : readInteractionId(task.baseOutPath);
+    const rawPrevId = dryRun ? undefined : readInteractionId(task.baseOutPath);
+    const previousInteractionId = isChainableInteractionId(rawPrevId)
+      ? rawPrevId
+      : undefined;
     const baseSha = dryRun ? 'dry-run' : sha256File(task.baseOutPath);
+    const needsVisualParentRef = batch || (!dryRun && !previousInteractionId);
+    const effectiveRefs = needsVisualParentRef
+      ? dedupePaths([task.baseOutPath, ...task.refs])
+      : task.refs;
+    if (effectiveRefs.length > MAX_NB21_REFS) {
+      throw new Error(
+        `Character view "${task.charId}_${task.viewName}" exceeds max ${MAX_NB21_REFS} reference images (${effectiveRefs.length}).`
+      );
+    }
 
     const cacheKey = sha256Object({
       stage: 'cast-view',
@@ -208,10 +282,11 @@ export async function runCinemaCastStage(
       model: project.keyframeModel,
       aspectRatio: project.aspectRatio,
       imageSize: project.keyframeSize,
+      ...(task.transparent ? { transparent: true } : {}),
       prompt: fullPrompt,
-      previousInteractionId: previousInteractionId ?? 'pending',
+      previousInteractionId: previousInteractionId ?? 'none',
       baseSha,
-      refs: hashRefFiles(task.refs),
+      refs: hashRefFiles(effectiveRefs),
       mock,
     });
 
@@ -221,31 +296,51 @@ export async function runCinemaCastStage(
         label: `Cast view: ${task.charName} (${task.viewName})`,
         outPath,
         action: 'cached' as const,
-        refs: task.refs,
+        refs: effectiveRefs,
         previousInteractionFrom: task.baseOutPath,
         promptPreview: task.prompt.slice(0, 120),
       };
     }
 
     if (!dryRun) {
-      await generateKeyframeNB21({
-        apiKey: opts.apiKey,
-        prompt: fullPrompt,
-        outPath,
-        aspectRatio: project.aspectRatio,
-        imageSize: project.keyframeSize,
-        model: project.keyframeModel,
-        refs: task.refs,
-        previousInteractionId,
-        mock,
-        mockLabel: `cast:${task.charId}_${task.viewName}`,
-      });
-      writeCacheEntry(outPath, cacheKey, {
-        stage: 'cast-view',
-        characterId: task.charId,
-        viewName: task.viewName,
-        previousInteractionId,
-      });
+      if (batch) {
+        viewPendingBatch.push({
+          task,
+          cacheKey,
+          previousInteractionId,
+          req: {
+            key: `cast-view:${task.charId}:${task.viewName}`,
+            prompt: fullPrompt,
+            outPath,
+            aspectRatio: project.aspectRatio,
+            imageSize: project.keyframeSize,
+            background: task.transparent ? 'transparent' : undefined,
+            refs: effectiveRefs,
+            mockLabel: `cast:${task.charId}_${task.viewName}`,
+          },
+        });
+      } else {
+        await generateKeyframeNB21({
+          apiKey: opts.apiKey,
+          prompt: fullPrompt,
+          outPath,
+          aspectRatio: project.aspectRatio,
+          imageSize: project.keyframeSize,
+          background: task.transparent ? 'transparent' : undefined,
+          model: project.keyframeModel,
+          refs: effectiveRefs,
+          previousInteractionId,
+          mock,
+          mockLabel: `cast:${task.charId}_${task.viewName}`,
+          fetchImpl: opts.fetchImpl,
+        });
+        writeCacheEntry(outPath, cacheKey, {
+          stage: 'cast-view',
+          characterId: task.charId,
+          viewName: task.viewName,
+          previousInteractionId,
+        });
+      }
     }
 
     return {
@@ -253,11 +348,31 @@ export async function runCinemaCastStage(
       label: `Cast view: ${task.charName} (${task.viewName})`,
       outPath,
       action: 'generate' as const,
-      refs: task.refs,
+      refs: effectiveRefs,
       previousInteractionFrom: task.baseOutPath,
       promptPreview: task.prompt.slice(0, 120),
     };
   });
+
+  if (!dryRun && batch && viewPendingBatch.length > 0) {
+    await generateImagesBatchNB3({
+      apiKey: opts.apiKey,
+      model: project.keyframeModel,
+      displayName: `cinema-cast-views-${paths.slug}`,
+      items: viewPendingBatch.map((v) => v.req),
+      mock,
+      fetchImpl: opts.fetchImpl,
+    });
+    for (const entry of viewPendingBatch) {
+      writeCacheEntry(entry.req.outPath, entry.cacheKey, {
+        stage: 'cast-view',
+        characterId: entry.task.charId,
+        viewName: entry.task.viewName,
+        previousInteractionId: entry.previousInteractionId,
+        batch: true,
+      });
+    }
+  }
 
   items.push(...viewItems);
 

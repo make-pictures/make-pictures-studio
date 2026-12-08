@@ -118,11 +118,6 @@
       "import": "./dist/kits/product-frames/index.mjs",
       "require": "./dist/kits/product-frames/index.cjs"
     },
-    "./kits/vfx": {
-      "types": "./dist/kits/vfx/index.d.ts",
-      "import": "./dist/kits/vfx/index.mjs",
-      "require": "./dist/kits/vfx/index.cjs"
-    },
     "./kits/paper-diorama-3d": {
       "types": "./dist/kits/paper-diorama-3d/index.d.ts",
       "import": "./dist/kits/paper-diorama-3d/index.mjs",
@@ -147,11 +142,8 @@
   "peerDependencies": {
     "@react-three/drei": "^9.0.0 || ^10.0.0",
     "@react-three/fiber": "^8.0.0 || ^9.0.0",
-    "@remotion/google-fonts": "^4.0.0",
     "@remotion/media-utils": "^4.0.0",
     "@remotion/three": "^4.0.0",
-    "@remotion/zod-types": "^4.0.0",
-    "lucide-react": ">=0.300.0",
     "react": "^18.0.0 || ^19.0.0",
     "react-dom": "^18.0.0 || ^19.0.0",
     "remotion": "^4.0.0",
@@ -162,7 +154,6 @@
     "@react-three/drei": { "optional": true },
     "@react-three/fiber": { "optional": true },
     "@remotion/three": { "optional": true },
-    "@remotion/zod-types": { "optional": true },
     "three": { "optional": true }
   },
   "engines": {

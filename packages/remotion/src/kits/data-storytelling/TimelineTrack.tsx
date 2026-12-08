@@ -5,15 +5,15 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
   SPRING_PRESETS,
   formatFontFamilyCss,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioFontsReady,
   useStudioStyle,
-} from "../..";
+} from '../../style';
 
 export interface TimelineMilestone {
   id: string;

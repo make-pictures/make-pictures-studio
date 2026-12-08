@@ -253,6 +253,33 @@ export async function runStylesListCommand(options?: {
   return payload;
 }
 
+/**
+ * Resolves a built-in or workspace-custom `StylePreset` by ID.
+ * Throws a descriptive error listing available presets if not found.
+ */
+export function resolveWorkspaceStylePreset(
+  studioDir: string,
+  styleId: string,
+  flagLabel = 'style'
+): StylePreset {
+  const requested = styleId.trim();
+  const { styles: customStyles } = loadWorkspaceCustomStyles(studioDir);
+  const customHit = customStyles.find((s) => s.id === requested);
+  if (customHit) {
+    return customHit;
+  }
+  if (isBuiltInStyleId(requested)) {
+    return BUILT_IN_STYLES[requested];
+  }
+  const available = [
+    ...BUILT_IN_STYLE_IDS,
+    ...customStyles.map((s) => s.id),
+  ].join(', ');
+  throw new Error(
+    `Unknown ${flagLabel} "${requested}". Available styles: ${available}. Run \`npx make-pictures styles\` to inspect presets.`
+  );
+}
+
 export async function runStyleNewCommand(options: {
   slug: string;
   from?: string;
@@ -287,20 +314,12 @@ export async function runStyleNewCommand(options: {
     );
   }
 
-  const { styles: existingCustom } = loadWorkspaceCustomStyles(studioDir);
   const fromId = (options.from ?? 'minimal-product').trim();
-  const basePreset =
-    existingCustom.find((s) => s.id === fromId) ??
-    (isBuiltInStyleId(fromId) ? BUILT_IN_STYLES[fromId] : undefined);
-  if (!basePreset) {
-    const available = [
-      ...BUILT_IN_STYLE_IDS,
-      ...existingCustom.map((s) => s.id),
-    ].join(', ');
-    throw new Error(
-      `Unknown base style "${fromId}" for --from. Available styles: ${available}. Run \`npx make-pictures styles\` to inspect presets.`
-    );
-  }
+  const basePreset = resolveWorkspaceStylePreset(
+    studioDir,
+    fromId,
+    'base style (--from)'
+  );
 
   const humanName = cleanSlug
     .split('-')

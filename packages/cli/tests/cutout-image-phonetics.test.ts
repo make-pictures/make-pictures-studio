@@ -21,9 +21,11 @@ import {
 } from '../src/commands/cutout';
 import {
   NO_RASTER_TEXT_GUARD_CLAUSE,
+  TRANSPARENT_CUTOUT_EDGE_CLAUSE,
   buildStyledImagePrompt,
   runGenerateImageCommand,
 } from '../src/commands/generate-image';
+import { GEMINI_API_REVISION } from '../src/cinema/gemini-client';
 import { runCli } from '../src/index';
 
 function buildMinimalPdfWithSmaskImage(params: {
@@ -214,27 +216,38 @@ test('buildStyledImagePrompt injects StylePreset art direction anchor for --styl
   assert.match(editorialPrompt, /#F6F3EC|#C83E2B/);
   assert.ok(editorialPrompt.endsWith(NO_RASTER_TEXT_GUARD_CLAUSE));
 
-  // Verify runGenerateImageCommand sends the guarded styled prompt over fetch when GEMINI_API_KEY is present
+  const transparentPrompt = buildStyledImagePrompt(
+    'Brass steampunk compass',
+    BUILT_IN_STYLES['tactile-craft'],
+    { transparent: true }
+  );
+  assert.ok(transparentPrompt.includes(TRANSPARENT_CUTOUT_EDGE_CLAUSE));
+  assert.ok(transparentPrompt.endsWith(NO_RASTER_TEXT_GUARD_CLAUSE));
+
+  // Verify runGenerateImageCommand sends Nano Banana 3 Interactions API request with --transparent, --size, --aspect, --refs, --thinking
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-gen-image-style-'));
   const prevKey = process.env.GEMINI_API_KEY;
   const origFetch = globalThis.fetch;
-  let capturedBody = '';
+  let capturedUrl = '';
+  let capturedRevision: string | null = null;
+  let capturedBody: Record<string, unknown> = {};
 
   try {
     process.env.GEMINI_API_KEY = 'test-live-key-for-mock-fetch';
     const tinyPngBase64 =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-    globalThis.fetch = (async (_url, init) => {
-      capturedBody = String(init?.body ?? '');
+    const refPath = path.join(tmpDir, 'ref-style.png');
+    fs.writeFileSync(refPath, Buffer.from(tinyPngBase64, 'base64'));
+
+    globalThis.fetch = (async (url, init) => {
+      capturedUrl = String(url);
+      capturedRevision = new Headers(init?.headers).get('api-revision');
+      capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
       return new Response(
         JSON.stringify({
-          candidates: [
-            {
-              content: {
-                parts: [{ inlineData: { mimeType: 'image/png', data: tinyPngBase64 } }],
-              },
-            },
-          ],
+          id: 'inter_nb3_img_01',
+          status: 'completed',
+          outputs: [{ type: 'image', mime_type: 'image/png', data: tinyPngBase64 }],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -246,11 +259,53 @@ test('buildStyledImagePrompt injects StylePreset art direction anchor for --styl
       prompt: 'Clean aluminum audio interface on studio table',
       style: 'minimal-product',
       outPath: outRel,
+      aspectRatio: '4:1',
+      imageSize: '4K',
+      transparent: true,
+      refs: ['ref-style.png'],
+      thinkingLevel: 'high',
     });
     assert.equal(res.generated, true);
+    assert.equal(res.model, 'gemini-nano-banana-3');
+    assert.equal(res.transparent, true);
+    assert.equal(res.interactionId, 'inter_nb3_img_01');
     assert.ok(fs.existsSync(path.join(tmpDir, outRel)));
-    assert.match(capturedBody, /Minimal Product/);
-    assert.match(capturedBody, /Strictly no text, no letters/);
+    assert.match(capturedUrl, /\/v1beta\/interactions$/);
+    assert.equal(capturedRevision, GEMINI_API_REVISION);
+    assert.equal(capturedBody.model, 'gemini-nano-banana-3');
+    assert.deepEqual(capturedBody.generation_config, { thinking_level: 'high' });
+    assert.deepEqual(capturedBody.response_format, {
+      type: 'image',
+      aspect_ratio: '4:1',
+      image_size: '4K',
+      background: 'transparent',
+      mime_type: 'image/png',
+    });
+    const inputParts = capturedBody.input as Array<{ type: string; text?: string; data?: string }>;
+    assert.ok(Array.isArray(inputParts) && inputParts.length === 2);
+    assert.match(inputParts[0]?.text ?? '', /Minimal Product/);
+    assert.match(inputParts[0]?.text ?? '', /zero white outline/i);
+    assert.match(inputParts[0]?.text ?? '', /Strictly no text, no letters/);
+    assert.equal(inputParts[1]?.type, 'image');
+
+    // End-to-end CLI `make-pictures image --transparent --size=8K --aspect=21:9 --mock`
+    await runCli([
+      'image',
+      'Tactile brass lens',
+      '--style=tactile-craft',
+      '--aspect=21:9',
+      '--size=8K',
+      '--transparent',
+      '--mock',
+      '--out=out/cli-nb3-mock.png',
+      `--cwd=${tmpDir}`,
+    ]);
+    assert.ok(fs.existsSync(path.join(tmpDir, 'out', 'cli-nb3-mock.png')));
+    assert.equal(
+      fs.existsSync(path.join(tmpDir, 'out', 'cli-nb3-mock.meta.json')),
+      false,
+      'Standalone image command should not emit .meta.json sidecar by default'
+    );
 
     // Unknown --style throws a clear actionable error rather than silently dropping style anchor
     await assert.rejects(
@@ -262,6 +317,38 @@ test('buildStyledImagePrompt injects StylePreset art direction anchor for --styl
           outPath: 'out/nope.png',
         }),
       /Unknown --style "editoiral-typo-preset"/
+    );
+
+    // Shut-down Imagen models and unsupported NB3 sizes/ratios reject with actionable errors
+    await assert.rejects(
+      () =>
+        runGenerateImageCommand({
+          cwd: tmpDir,
+          prompt: 'Test legacy imagen',
+          model: 'imagen-3.0-generate-002',
+          outPath: 'out/nope.png',
+        }),
+      /shut down/i
+    );
+    await assert.rejects(
+      () =>
+        runGenerateImageCommand({
+          cwd: tmpDir,
+          prompt: 'Test unsupported 0.5K',
+          imageSize: '0.5K',
+          outPath: 'out/nope.png',
+        }),
+      /1K, 2K, 4K, 8K/
+    );
+    await assert.rejects(
+      () =>
+        runGenerateImageCommand({
+          cwd: tmpDir,
+          prompt: 'Test invalid ratio',
+          aspectRatio: '7:3',
+          outPath: 'out/nope.png',
+        }),
+      /Invalid --aspect/
     );
   } finally {
     globalThis.fetch = origFetch;
@@ -426,6 +513,80 @@ test('cutout command: Exterior Border Flood-Fill preserves 100% of interior pure
         ]),
       /Invalid --tolerance value/
     );
+
+    // 2C. Nano Banana 3 AI Object Segmentation (`cutout --ai`) via mocked fetch and CLI `--mock`
+    let aiCapturedBody: Record<string, unknown> = {};
+    const transparentPngBuf = fs.readFileSync(outPhotoPng);
+    const aiRes = await runCutoutCommand({
+      cwd: tmpDir,
+      inputPath: studioPhotoPng,
+      outPath: 'assets/ai-segmented.png',
+      ai: true,
+      subject: 'brushed aluminum chassis',
+      imageSize: '2K',
+      apiKey: 'AIzaSyFakeAiCutoutKey12345678901234',
+      fetchImpl: async (_url, init) => {
+        aiCapturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        return new Response(
+          JSON.stringify({
+            id: 'inter_nb3_seg_01',
+            status: 'completed',
+            outputs: [
+              {
+                type: 'image',
+                mime_type: 'image/png',
+                data: transparentPngBuf.toString('base64'),
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      },
+    });
+    assert.equal(aiRes.usedAiSegmentation, true);
+    assert.equal(aiRes.usedNativeSmask, false);
+    assert.equal(aiRes.holeReport.hasInteriorHoles, false);
+    assert.ok(fs.existsSync(aiRes.outputPath));
+    assert.ok(fs.existsSync(aiRes.qaSheetPath));
+    assert.equal(aiCapturedBody.model, 'gemini-nano-banana-3');
+    // NB3 Object Segmentation MUST omit aspect_ratio so non-16:9 inputs keep exact proportions
+    assert.deepEqual(aiCapturedBody.response_format, {
+      type: 'image',
+      image_size: '2K',
+      background: 'transparent',
+      mime_type: 'image/png',
+    });
+    const segInput = aiCapturedBody.input as Array<{ type: string; text?: string }>;
+    assert.match(segInput[0]?.text ?? '', /brushed aluminum chassis/i);
+
+    await runCli([
+      'cutout',
+      studioPhotoPng,
+      '--ai',
+      '--subject=device',
+      '--mock',
+      '--out=assets/ai-mock-cutout.png',
+      `--cwd=${tmpDir}`,
+    ]);
+    assert.ok(fs.existsSync(path.join(tmpDir, 'assets', 'ai-mock-cutout.png')));
+    assert.ok(fs.existsSync(path.join(tmpDir, 'out', 'cutout-qa-ai-mock-cutout.png')));
+    // Mock AI cutout preserves exact input 80x80 dimensions instead of forcing 16:9
+    const mockAiCutoutDims = execFileSync(
+      'ffprobe',
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'v:0',
+        '-show_entries',
+        'stream=width,height',
+        '-of',
+        'csv=s=x:p=0',
+        path.join(tmpDir, 'assets', 'ai-mock-cutout.png'),
+      ],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    ).trim();
+    assert.equal(mockAiCutoutDims, '80x80');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

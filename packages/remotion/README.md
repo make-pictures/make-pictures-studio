@@ -10,14 +10,14 @@
 
 # `@make-pictures/remotion`
 
-The unified React/TypeScript visual runtime for **make.pictures v3.0** — built cleanly for **Remotion 4** (`remotion studio`, `remotion render`, and web `@remotion/player`).
+The unified React/TypeScript visual runtime for **make.pictures** — built cleanly for **Remotion 4** (`remotion studio`, `remotion render`, and web `@remotion/player`).
 
 Zero Node.js or ElevenLabs runtime dependencies, `sideEffects: false`, dual ESM/CJS builds, and strictly isolated subpath exports so 2D projects never pay for or install `three`.
 
 ## Install
 
 ```bash
-npm install @make-pictures/remotion remotion @remotion/google-fonts @remotion/media-utils lucide-react zod
+npm install @make-pictures/remotion remotion @remotion/media-utils zod
 ```
 
 Optional 3D peer dependencies (only needed for `paper-diorama-3d`, `isometric-3d`, and `tactile-3d` kits):
@@ -33,17 +33,17 @@ npm install three @react-three/fiber @react-three/drei @remotion/three
 | `@make-pictures/remotion` | Zero-`three` root barrel: `style`, `audio`, `director`, `optics`, `kinematics`, `DirectorCamera2D`, `utils`, `types` |
 | `@make-pictures/remotion/style` | `StyleProvider`, `StyleBackdrop`, 10 `BUILT_IN_STYLES`, `DimensionalSpace`, `StylePresetSchema`, `TYPOGRAPHY_FLOOR_1080P`, `SPRING_PRESETS`, `getCardChromeStyle`, `getStyleSpringConfig` |
 | `@make-pictures/remotion/style/presets` | Pure React-free style data and Zod schemas |
-| `@make-pictures/remotion/audio` | `VoiceoverTrack`, `SmartMusicBed`, `SoundCue`, `VoiceoverCaptionBar`, `acousticPresets` |
+| `@make-pictures/remotion/audio` | `VoiceoverTrack`, `SmartMusicBed`, `SoundCue`, `acousticPresets` |
 | `@make-pictures/remotion/audio/voices` | Pure React-free curated PL/EN voice catalog and ElevenLabs model profiles (`eleven_v4`, `eleven_v3`) |
 | `@make-pictures/remotion/camera` | `DirectorCamera2D`, `DirectorCamera3D`, `evaluateDirectorCamera3D`, Shot DSL & camera basis math |
 | `@make-pictures/remotion/kinematics` | Zero-`three` Disney animation curves (`disneyEase`, `evaluateArc3D`) and 15-axis 3D OBB SAT collision auditing (`obbClearanceSat3D`, `auditSceneCollisions3D`) |
 | `@make-pictures/remotion/director` | `ContinuousSceneFlow`, `SceneSubViewDissolve`, `ClippedSurfaceChrome`, `ScenicBackdropLayers`, `computeSceneTimingFromVoiceover` |
 | `@make-pictures/remotion/optics` | `OpticalStage2D`, `StageLightingRig`, `getTactileSurfaceStyle` |
 | `@make-pictures/remotion/types` | Shared TypeScript types: `BuiltinVisualKitId`, `VisualKitId`, `AudioManifestFile`, `SceneVoiceoverData`, `WordTimestamp`, `CompositionSceneSegment` |
-| `@make-pictures/remotion/utils` | Deterministic PRNG (`createSeededRandom`) and voiceover timestamp/dialogue helpers (`getActiveWordAtFrame`, `getActiveSpeaker`) |
+| `@make-pictures/remotion/utils` | Deterministic PRNG (`createSeededRandom`) and voiceover timestamp helpers (`getActiveWordAtFrame`, `getWordTriggerFrame`) |
 | `@make-pictures/remotion/style-lab` | Native `<StyleLabComposition />`, `StyleLabSchema`, `DEFAULT_STYLE_LAB_PROPS` for Remotion Studio |
 | `@make-pictures/remotion/elements` | `REMOTION_ELEMENTS_CATALOG` — 7 flagship standalone Remotion Elements |
-| `@make-pictures/remotion/kits/<kit>` | 10 visual kits: `editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `vfx`, `paper-diorama-3d`, `isometric-3d`, `tactile-3d` |
+| `@make-pictures/remotion/kits/<kit>` | 10 visual kits: `editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `paper-diorama-3d`, `isometric-3d`, `tactile-3d`, `cinema` |
 
 ## Quick Usage in `src/Root.tsx`
 

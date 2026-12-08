@@ -1,16 +1,8 @@
-import React, { useMemo } from 'react';
-import { FillLayer } from '../../FillLayer';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
-import {
-  DepthPlane,
-  OpticalStage2D,
-  ScenicBackdropLayers,
-  StageLightingRig,
-  formatFontFamilyCss,
-  useStudioStyle,
-  type OpticalShot2D,
-  type StageNode2D,
-} from "../..";
+import React from 'react';
+import { OpticalPaperStageBase } from '../../director/OpticalPaperStageBase';
+import type { StageNode2D } from '../../camera/shotTypes';
+import type { OpticalShot2D } from '../../optics';
+import { formatFontFamilyCss } from '../../style';
 
 export interface DataStoryStage2DProps {
   shots?: ReadonlyArray<OpticalShot2D>;
@@ -27,13 +19,19 @@ export interface DataStoryStage2DProps {
   children?: React.ReactNode;
 }
 
+const DATA_DEFAULT_SHOT_SPEC = {
+  rackY: 6,
+  heroX: -4,
+  heroZoom: 1.022,
+  dollyRatio: 0.58,
+  dollyX: 6,
+  dollyY: -3,
+  dollyZoom: 1.038,
+  labelPrefix: 'Data Sheet',
+} as const;
+
 /**
  * Multi-plane 2.5D Editorial Data Cartography & Instrument Stage for `data-storytelling`.
- * Layers:
- * - `<StageLightingRig />` + `<ScenicBackdropLayers />` (3 Artistic Worlds)
- * - `z = -0.58`: Subtle scale grid sheet (`0 · 25 · 50 · 75 · 100`) & optional `datasetCode`
- * - `z =  0.00`: Primary crisp data card / timeline (`children`)
- * - `z = +0.68`: Edge vernier scale strictly outside `9:16` Golden Safe Box
  */
 export const DataStoryStage2D: React.FC<DataStoryStage2DProps> = ({
   shots,
@@ -45,93 +43,39 @@ export const DataStoryStage2D: React.FC<DataStoryStage2DProps> = ({
   seed = 2029,
   children,
 }) => {
-  const frame = useCurrentFrame();
-  const { width, height, durationInFrames } = useVideoConfig();
-  const style = useStudioStyle();
-  const isVertical = height > width;
-
-  const defaultShots = useMemo<ReadonlyArray<OpticalShot2D>>(() => {
-    const cx = width / 2;
-    const cy = height / 2;
-    return [
-      {
-        fromFrame: 0,
-        x: cx,
-        y: cy + 6,
-        zoom: 1.0,
-        focalZ: 0,
-        transition: 'cut',
-        label: 'Data Sheet Rack In',
-      },
-      {
-        fromFrame: 6,
-        x: cx - 4,
-        y: cy,
-        zoom: 1.022,
-        focalZ: 0,
-        transition: 'glide',
-        label: 'Data Sheet Hero Focus',
-      },
-      {
-        fromFrame: Math.max(24, Math.round(durationInFrames * 0.58)),
-        x: cx + 6,
-        y: cy - 3,
-        zoom: 1.038,
-        focalZ: 0,
-        transition: 'glide',
-        label: 'Data Sheet Micro Dolly',
-      },
-    ];
-  }, [width, height, durationInFrames]);
-
-  // Clean Frame 0 invariant
-  if (frame <= 0) {
-    return renderBaseFill ? (
-      <FillLayer
-        style={{ backgroundColor: style.palette.bgCanvas, pointerEvents: 'none' }}
-      />
-    ) : null;
-  }
-
   const cleanDatasetCode = datasetCode?.trim() ? datasetCode.trim() : undefined;
-  const monoFont = formatFontFamilyCss(style.typography.monoFont, 'mono');
-  const ruleColor = style.surface.isDark
-    ? 'rgba(248, 250, 252, 0.14)'
-    : `${style.palette.inkBorder}80`;
-
-  const insetLeft = isVertical ? 40 : 80;
-  const insetRight = isVertical ? 168 : 80;
-  const insetTop = isVertical ? 206 : 54;
-  const insetBottom = isVertical ? 512 : 54;
-
-  const cornerMarks: ReadonlyArray<React.CSSProperties> = [
-    { left: insetLeft - 5, top: insetTop - 8 },
-    { right: insetRight - 5, top: insetTop - 8 },
-    { left: insetLeft - 5, bottom: insetBottom - 8 },
-    { right: insetRight - 5, bottom: insetBottom - 8 },
-  ];
 
   return (
-    <FillLayer style={{ overflow: 'hidden', pointerEvents: 'none' }}>
-      <StageLightingRig
-        style={style}
-        seed={`data-stage:${seed}`}
-        renderBaseFill={renderBaseFill}
-      />
+    <OpticalPaperStageBase
+      shots={shots}
+      nodes={nodes}
+      showScenicBackdrop={showScenicBackdrop}
+      foregroundAccents={foregroundAccents}
+      renderBaseFill={renderBaseFill}
+      seed={seed}
+      seedNamespace="data-stage"
+      backgroundZ={-0.58}
+      foregroundZ={0.68}
+      defaultShotSpec={DATA_DEFAULT_SHOT_SPEC}
+      renderBackground={({ style, isVertical }) => {
+        const monoFont = formatFontFamilyCss(style.typography.monoFont, 'mono');
+        const ruleColor = style.surface.isDark
+          ? 'rgba(248, 250, 252, 0.14)'
+          : `${style.palette.inkBorder}80`;
+        const insetLeft = isVertical ? 40 : 80;
+        const insetRight = isVertical ? 168 : 80;
+        const insetTop = isVertical ? 206 : 54;
+        const insetBottom = isVertical ? 512 : 54;
 
-      {showScenicBackdrop ? (
-        <ScenicBackdropLayers style={style} seed={`data-stage:${seed}`} />
-      ) : null}
+        const cornerMarks: ReadonlyArray<React.CSSProperties> = [
+          { left: insetLeft - 5, top: insetTop - 8 },
+          { right: insetRight - 5, top: insetTop - 8 },
+          { left: insetLeft - 5, bottom: insetBottom - 8 },
+          { right: insetRight - 5, bottom: insetBottom - 8 },
+        ];
 
-      <OpticalStage2D
-        nodes={nodes}
-        shots={shots && shots.length > 0 ? shots : defaultShots}
-        seed={seed}
-        startFrame={1}
-      >
-        {/* Plane z = -0.58: Data Cartography Scale Sheet */}
-        <DepthPlane z={-0.58} disableFocusBlur>
-          <FillLayer style={{ pointerEvents: 'none' }}>
+        return (
+          <>
             <div
               style={{
                 position: 'absolute',
@@ -196,43 +140,38 @@ export const DataStoryStage2D: React.FC<DataStoryStage2DProps> = ({
                 <span>{cleanDatasetCode}</span>
               </div>
             ) : null}
-          </FillLayer>
-        </DepthPlane>
-
-        {/* Plane z = 0.0: Primary Crisp Data Plane */}
-        <DepthPlane z={0}>{children}</DepthPlane>
-
-        {/* Plane z = +0.68: Edge Vernier Calibration Ticks (Outside 9:16 Safe Box) */}
-        {foregroundAccents ? (
-          <DepthPlane z={0.68} disableFocusBlur>
+          </>
+        );
+      }}
+      renderForegroundAccent={({ style, isVertical }) => (
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 44 : 84,
+            bottom: isVertical ? 124 : 22,
+            display: 'flex',
+            alignItems: 'flex-end',
+            gap: 7,
+            opacity: 0.34,
+          }}
+        >
+          {Array.from({ length: 13 }).map((_, idx) => (
             <div
+              key={idx}
               style={{
-                position: 'absolute',
-                left: isVertical ? 44 : 84,
-                bottom: isVertical ? 124 : 22,
-                display: 'flex',
-                alignItems: 'flex-end',
-                gap: 7,
-                opacity: 0.34,
+                width: 1.5,
+                height: idx % 4 === 0 ? 15 : 8,
+                backgroundColor:
+                  idx === 0
+                    ? style.palette.accentPrimary
+                    : style.palette.textSecondary,
               }}
-            >
-              {Array.from({ length: 13 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    width: 1.5,
-                    height: idx % 4 === 0 ? 15 : 8,
-                    backgroundColor:
-                      idx === 0
-                        ? style.palette.accentPrimary
-                        : style.palette.textSecondary,
-                  }}
-                />
-              ))}
-            </div>
-          </DepthPlane>
-        ) : null}
-      </OpticalStage2D>
-    </FillLayer>
+            />
+          ))}
+        </div>
+      )}
+    >
+      {children}
+    </OpticalPaperStageBase>
   );
 };

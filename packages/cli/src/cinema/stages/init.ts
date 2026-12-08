@@ -9,6 +9,7 @@ import {
   CastBibleSchema,
   CinemaProjectConfigSchema,
   CinemaSceneSchema,
+  DEFAULT_GEMINI_IMAGE_MODEL,
   SetBibleSchema,
   type AspectRatio,
   type CinemaLang,
@@ -68,7 +69,7 @@ export async function runCinemaInitStage(
     aspectRatio,
     lang,
     styleId,
-    keyframeModel: 'gemini-nano-banana-2.1',
+    keyframeModel: DEFAULT_GEMINI_IMAGE_MODEL,
     videoModel: 'gemini-omni-1.2-flash',
     keyframeSize: '2K',
     videoResolution: '1080p',
@@ -243,8 +244,9 @@ export async function runCinemaInitStage(
 
   const files: string[] = [];
   for (const target of targets) {
-    writeJsonFile(target.filePath, target.payload, force);
-    files.push(target.filePath);
+    if (writeJsonFile(target.filePath, target.payload, force)) {
+      files.push(target.filePath);
+    }
   }
 
   return {

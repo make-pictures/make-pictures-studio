@@ -7,12 +7,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
-import {
-  CINEMATIC_SPRINGS,
-  createSeededRandom,
-  resolveStyleMaterial3D,
-  useStudioStyle,
-} from "../..";
+import { CINEMATIC_SPRINGS } from '../../director';
+import { resolveStyleMaterial3D, useStudioStyle } from '../../style';
+import { createSeededRandom } from '../../utils';
 import {
   resolvePhysicalFinishProps,
   type PhysicalFinishProps,

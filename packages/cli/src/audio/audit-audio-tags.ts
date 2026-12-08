@@ -119,17 +119,13 @@ function collectTsxFiles(dirPath: string): string[] {
 
 /**
  * Audits all video composition `.tsx` files inside `studioDir` (under `videosDir`
- * from `make-pictures.json` and `productions/` if present) for unbounded
- * `<Sequence><Audio /></Sequence>` blocks.
+ * from `make-pictures.json`) for unbounded `<Sequence><Audio /></Sequence>` blocks.
  */
 export function auditStudioAudioLifetimes(
   studioDir: string
 ): AudioLifetimeWarning[] {
   const config = loadMakePicturesConfig(studioDir);
-  const candidateDirs = [
-    path.resolve(studioDir, config.videosDir),
-    path.join(studioDir, 'productions'),
-  ];
+  const candidateDirs = [path.resolve(studioDir, config.videosDir)];
 
   const warnings: AudioLifetimeWarning[] = [];
   const seenFiles = new Set<string>();

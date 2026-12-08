@@ -12,7 +12,7 @@ import {
   getStyleSpringConfig,
   resolveStyleOptics,
   useStudioStyle,
-} from "../..";
+} from '../../style';
 
 export interface ChapterTitleCardProps {
   chapterLabel: string;

@@ -1,0 +1,43 @@
+{
+  "locationId": "workshop",
+  "styleId": "tactile-craft",
+  "stylePrompt": "Hand-painted 2.5D animated feature film background art inspired by Klaus and Hugo, rich painterly gouache textures, warm charcoal-ink architectural lines, chiaroscuro golden lamp light and deep rainy indigo midnight shadows, strictly no text, no letters, no watermarks.",
+  "topologyPrompt": "Cozy crooked timber-beamed Victorian clockmaker's workshop interior (NORTH WALL ESTABLISHING VIEW): on the FAR LEFT stands a tall arched multi-pane leaded glass window streaked with midnight rain looking out over distant misty indigo rooftops; across the CENTER sits a long heavy scarred oak watchmaker's workbench facing the camera, neatly arranged with tiny brass gears, delicate jeweler's screwdrivers, a warm glowing hooded emerald-green glass banker's lamp on the LEFT side of the bench, and in the CENTER-RIGHT of the bench stands an ornate hexagonal antique-brass star-lantern housing (about 28 cm tall, glass panels with filigree star ribs, brass top iris currently open and unlit); on the FAR RIGHT stands an arched dark-oak workshop entrance door with a small brass shop bell above and narrow shelves of coiled brass springs beside it; overhead, dark crooked oak ceiling rafters hold a suspended stationary antique-brass celestial armillary ring chandelier. Completely EMPTY room with ZERO characters, ZERO animals, ZERO fireplace on this North wall, ready for character staging.",
+  "baseRefs": [],
+  "stateRules": {
+    "world_magic": {
+      "warm_workshop": "Cozy golden-amber illumination from the emerald-hooded banker's lamp on the oak workbench contrasted with deep rainy midnight indigo shadows (#0F1B33) through the arched leaded window.",
+      "starlight_orrery": "MAGICAL CELESTIAL TRANSFORMATION: radiant golden-sapphire starlight streams upward and outward from the activated brass star-lantern on the workbench, projecting luminous rotating golden constellation lines, glowing translucent sapphire celestial astrolabe arcs, and drifting starlight dust motes across the dark oak rafters, walls, workbench, and rainy leaded window!"
+    },
+    "lantern": {
+      "unlit": "The ornate hexagonal brass star-lantern on the center-right of the oak workbench sits open and dim, with its central crystal socket still empty.",
+      "lit_starlight": "The ornate hexagonal brass star-lantern on the oak workbench blazes warmly with a glowing faceted cyan-sapphire star-prism locked inside, radiating soft golden and celestial-blue starlight rays."
+    }
+  },
+  "cameraAngles": {
+    "wide": {
+      "prompt": "Wide 28mm establishing view of the exact empty North Wall clockmaker's workshop: tall arched rain-streaked leaded window far-left, scarred oak workbench across center with glowing emerald-hooded banker's lamp on its left and the dim open hexagonal brass star-lantern on its center-right, arched dark-oak door far-right, crooked timber ceiling with brass armillary ring overhead. Empty room, zero characters."
+    },
+    "south_wall": {
+      "prompt": "180-DEGREE REVERSE CAMERA ANGLE turned completely around to face the OPPOSITE SOUTH WALL of this exact timber-beamed clockmaker's workshop (the wall behind the camera in master_wide.png — keep the EXACT same hand-painted charcoal-ink gouache style, dark crooked oak beams, warm amber chiaroscuro lighting, and plank floorboards, while depicting ONLY this opposite South wall! CRITICAL: ZERO arched rain window, ZERO workbench, ZERO banker's lamp, ZERO entrance door!). Across this opposite South wall from LEFT to RIGHT stand ONLY THREE fixtures: on the LEFT a small brick-and-iron workshop stove glowing softly with warm embers and a copper kettle on top; in the CENTER a tall dark-mahogany apothecary cabinet and open brass-trimmed wooden lens shelves lined with glass bell jars and velvet jewel trays (with a prominent clear wooden shelf at eye level); on the RIGHT a crooked cluster of ornate mahogany pendulum wall clocks and antique brass barometers. Completely EMPTY room with ZERO characters, ZERO owls, ZERO text."
+    },
+    "bench_50mm": {
+      "cropFrom": "master_wide",
+      "crop": {
+        "x": 0.12,
+        "y": 0.16,
+        "w": 0.64,
+        "h": 0.64
+      }
+    },
+    "south_wall_50mm": {
+      "cropFrom": "south_wall",
+      "crop": {
+        "x": 0.24,
+        "y": 0.14,
+        "w": 0.62,
+        "h": 0.62
+      }
+    }
+  }
+}

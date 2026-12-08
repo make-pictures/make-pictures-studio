@@ -6,15 +6,15 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
   formatFontFamilyCss,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioFontsReady,
   useStudioStyle,
   type StyleTypographyGrammar,
-} from "../..";
+} from '../../style';
 
 export interface AnimatedMetricCounterProps {
   /** Target numeric value */

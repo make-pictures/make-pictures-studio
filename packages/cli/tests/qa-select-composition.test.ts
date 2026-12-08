@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  deriveTimelineFromAudioManifest,
   discoverNeighborAudioManifest,
+  fitDerivedTimelineToDuration,
   resolveCompositionSourceFromRoot,
   runQaContactSheetCommand,
 } from '../src/commands/qa-contact-sheet';
@@ -188,6 +190,97 @@ export const PlainComp: React.FC = () => (
         }),
       /Missing required Remotion package|npm install/i
     );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('QA preAudit with audio.json does not falsely fail with 0f outro hold when --duration is omitted', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-qa-audio-preaudit-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'src', 'videos', 'story'), { recursive: true });
+    const compFile = path.join(dir, 'src', 'videos', 'story', 'StoryComp.tsx');
+    fs.writeFileSync(
+      compFile,
+      `import React from 'react';
+import { AbsoluteFill } from 'remotion';
+export const StoryComp: React.FC = () => <AbsoluteFill />;
+`
+    );
+    fs.writeFileSync(
+      path.join(dir, 'src', 'index.ts'),
+      "import { registerRoot } from 'remotion';\nimport { RemotionRoot } from './Root';\nregisterRoot(RemotionRoot);\n"
+    );
+    fs.writeFileSync(
+      path.join(dir, 'src', 'Root.tsx'),
+      `import { Composition } from 'remotion';
+import { StoryComp } from './videos/story/StoryComp';
+export const RemotionRoot = () => (
+  <Composition id="StoryComp" component={StoryComp} durationInFrames={960} fps={60} width={1920} height={1080} />
+);
+`
+    );
+    const audioPath = path.join(dir, 'src', 'videos', 'story', 'audio.json');
+    fs.writeFileSync(
+      audioPath,
+      JSON.stringify({
+        id: 'story',
+        fps: 60,
+        scenes: [
+          { id: 's1', durationInSeconds: 5, text: 'First calm scene narration.' },
+          { id: 's2', durationInSeconds: 5, text: 'Final calm outro narration.' },
+        ],
+      })
+    );
+
+    const derived = deriveTimelineFromAudioManifest(audioPath, 60);
+    assert.equal(derived.sceneTimeline?.length, 2);
+    assert.ok((derived.derivedTotalFrames ?? 0) > 900);
+
+    // Must pass preAudit cleanly and proceed to the Remotion installation check (no bogus 0f outro error)
+    await assert.rejects(
+      () =>
+        runQaContactSheetCommand({
+          cwd: dir,
+          compositionId: 'StoryComp',
+        }),
+      /Missing required Remotion package|npm install/i
+    );
+
+    // Direct auditCompositionDirection without durationInFrames must not fabricate a 0f final outro violation
+    const directResult = auditCompositionDirection({
+      studioDir: dir,
+      rootDir: dir,
+      compositionId: 'StoryComp',
+      sourceFile: compFile,
+      audioManifestPath: audioPath,
+      fps: 60,
+      sceneTimeline: derived.sceneTimeline,
+      throwOnViolation: false,
+    });
+    assert.equal(
+      directResult.violations.some((v) => v.code === 'INSUFFICIENT_BREATHING_ROOM'),
+      false,
+      `Unexpected INSUFFICIENT_BREATHING_ROOM without durationInFrames: ${JSON.stringify(directResult.violations)}`
+    );
+
+    // fitDerivedTimelineToDuration preserves in-bounds, scales mild cross-dissolve overlaps, and drops mismatched pilots
+    assert.deepEqual(
+      fitDerivedTimelineToDuration(derived, derived.derivedTotalFrames! + 120),
+      derived.sceneTimeline
+    );
+    const scaled = fitDerivedTimelineToDuration(
+      derived,
+      Math.round(derived.derivedTotalFrames! * 0.85)
+    );
+    assert.equal(scaled?.length, 2);
+    assert.ok(scaled!.every((s) => s.fromFrame < Math.round(derived.derivedTotalFrames! * 0.85)));
+
+    const pilotMismatch = fitDerivedTimelineToDuration(
+      derived,
+      Math.round(derived.derivedTotalFrames! * 0.35)
+    );
+    assert.equal(pilotMismatch, undefined);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

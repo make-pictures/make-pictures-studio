@@ -55,6 +55,15 @@ import {
   TACTILE_3D_SHOWCASE_WIDTH,
   TACTILE_3D_SHOWCASE_HEIGHT,
 } from '../examples/tactile-3d-showcase';
+import {
+  ClockmakersLantern,
+  clockmakersLanternSchema,
+  clockmakersLanternDefaultProps,
+  CLOCKMAKERS_LANTERN_DURATION_FRAMES,
+  CLOCKMAKERS_LANTERN_FPS,
+  CLOCKMAKERS_LANTERN_WIDTH,
+  CLOCKMAKERS_LANTERN_HEIGHT,
+} from '../examples/clockmakers-lantern';
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -128,6 +137,16 @@ export const RemotionRoot: React.FC = () => {
         fps={TACTILE_3D_SHOWCASE_FPS}
         width={TACTILE_3D_SHOWCASE_WIDTH}
         height={TACTILE_3D_SHOWCASE_HEIGHT}
+      />
+      <Composition
+        id="ClockmakersLantern"
+        component={ClockmakersLantern}
+        schema={clockmakersLanternSchema}
+        defaultProps={clockmakersLanternDefaultProps}
+        durationInFrames={CLOCKMAKERS_LANTERN_DURATION_FRAMES}
+        fps={CLOCKMAKERS_LANTERN_FPS}
+        width={CLOCKMAKERS_LANTERN_WIDTH}
+        height={CLOCKMAKERS_LANTERN_HEIGHT}
       />
     </>
   );

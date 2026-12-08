@@ -151,7 +151,7 @@ const beatPulse = useMusicBeatPulse(scoreSrc, { lowBinCount: 4, smoothingFrames:
 ```
 
 - `score.mode` in `audio.json`: `'prompt'` (ElevenLabs Music `composeDetailed`, `forceInstrumental: true`), `'composition-plan'` (`sections: ScoreSectionSpec[]`), or `'procedural-fallback'` (`moodPreset`: `'ambient-tech' | 'warm-story' | 'news-pulse' | 'cinematic-drone' | 'cinematic-epic' | 'paper-expedition' | 'upbeat-launch'`).
-- Optional `<VoiceoverCaptionBar />` is also exported from `@make-pictures/remotion/audio` (omit bottom subtitles by default unless explicitly requested).
+- Omit bottom subtitles by default unless explicitly requested by the user.
 
 ---
 

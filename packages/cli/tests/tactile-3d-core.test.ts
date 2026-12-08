@@ -488,3 +488,49 @@ test('auditSceneCollisions3D reports pair violations, ignoredPairs, and surfaceY
   assert.equal(reportSurface.surfaceViolations[0]!.id, 'bar-a');
   assert.ok(reportSurface.surfaceViolations[0]!.clearance < 0);
 });
+
+test('DirectorCamera3D accepts evaluatedPose so camera & ScreenGlassLayer3D share one exact pose without seed drift', async () => {
+  const { DirectorCamera3D, evaluateDirectorCamera3D } = await import(
+    '@make-pictures/remotion/camera'
+  );
+  const anchors = { desk: { position: [0, -0.1, 0.14] as [number, number, number], height: 0.72, radius: 0.85 } };
+  const shots = [{ fromFrame: 0, shot: 'close-up' as const, target: 'desk', angleDeg: 4, fov: 31 }];
+  const impulses = [{ frame: 188, intensity: 0.14, decayFrames: 16 }];
+
+  const poseSeed17 = evaluateDirectorCamera3D({
+    frame: 190,
+    fps: 60,
+    width: 1920,
+    height: 1080,
+    durationInFrames: 560,
+    anchors,
+    shots,
+    handheldIntensity: 0.012,
+    impulses,
+    seed: 17,
+  });
+  const poseDefaultSeed = evaluateDirectorCamera3D({
+    frame: 190,
+    fps: 60,
+    width: 1920,
+    height: 1080,
+    durationInFrames: 560,
+    anchors,
+    shots,
+    handheldIntensity: 0.012,
+    impulses,
+  });
+
+  // Different seeds diverge during camera impact impulses — proving why evaluatedPose is essential
+  const posDelta = Math.hypot(
+    poseSeed17.position[0] - poseDefaultSeed.position[0],
+    poseSeed17.position[1] - poseDefaultSeed.position[1],
+    poseSeed17.position[2] - poseDefaultSeed.position[2]
+  );
+  assert.ok(posDelta > 1e-4, `Expected different impulse seeds to diverge, got ${posDelta}`);
+
+  // Type-checked React element creation with evaluatedPose only (no duplicated anchors/shots/seed)
+  const React = await import('react');
+  const el = React.createElement(DirectorCamera3D, { evaluatedPose: poseSeed17 });
+  assert.equal(el.props.evaluatedPose, poseSeed17);
+});

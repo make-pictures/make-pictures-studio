@@ -10,6 +10,10 @@ on:
     branches:
       - main
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   verify:
     name: Verify Build, Types, Tests & Hermetic npm Pack
@@ -47,6 +51,22 @@ jobs:
             libcairo2
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
 
+      - name: Verify git tag matches workspace package versions
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("fs");
+            const expected = process.argv[1];
+            for (const p of ["package.json", "packages/remotion/package.json", "packages/cli/package.json", "packages/create-make-pictures/package.json"]) {
+              const v = JSON.parse(fs.readFileSync(p, "utf8")).version;
+              if (v !== expected) {
+                console.error(`Version mismatch in ${p}: expected ${expected}, found ${v}`);
+                process.exit(1);
+              }
+            }
+            console.log(`All package versions match tag v${expected}`);
+          ' "$TAG_VER"
+
       - name: Install dependencies
         run: npm ci
 
@@ -80,6 +100,22 @@ jobs:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
           cache: 'npm'
+
+      - name: Verify git tag matches workspace package versions
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("fs");
+            const expected = process.argv[1];
+            for (const p of ["package.json", "packages/remotion/package.json", "packages/cli/package.json", "packages/create-make-pictures/package.json"]) {
+              const v = JSON.parse(fs.readFileSync(p, "utf8")).version;
+              if (v !== expected) {
+                console.error(`Version mismatch in ${p}: expected ${expected}, found ${v}`);
+                process.exit(1);
+              }
+            }
+            console.log(`All package versions match tag v${expected}`);
+          ' "$TAG_VER"
 
       - name: Install dependencies
         run: npm ci

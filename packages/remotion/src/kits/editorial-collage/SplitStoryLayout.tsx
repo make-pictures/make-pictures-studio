@@ -6,11 +6,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
-import {
-  getStyleSpringConfig,
-  resolveStyleOptics,
-  useStudioStyle,
-} from "../..";
+import { getStyleSpringConfig, resolveStyleOptics, useStudioStyle } from '../../style';
 
 export const SplitStorySlotContext = React.createContext<boolean>(false);
 

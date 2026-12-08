@@ -6,3 +6,4 @@ export * from './HighlightQuoteStage';
 export * from './SplitStoryLayout';
 export * from './PaperRibbonTimeline';
 export * from './FloatingEditorialDisplay';
+export * from './ParallaxPlate25D';

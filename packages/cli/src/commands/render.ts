@@ -184,6 +184,7 @@ export async function runRenderCommand(
   execFileSync(remotionBin, args, {
     cwd: rootDir,
     stdio: 'inherit',
+    shell: process.platform === 'win32',
   });
 
   if (options.noMaster) {

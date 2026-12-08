@@ -5,13 +5,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  GEMINI_API_REVISION,
   NB21_INLINE_REF_LIMIT_BYTES,
   sanitizeSecretText,
   ensureNaturalFrameBinding,
   generateMockPng,
   generateMockMp4,
+  generateImageNB3,
   generateKeyframeNB21,
   generateVideoOmni,
+  upscaleImageNB3,
+  editImageWithMaskNB3,
+  generateImagesBatchNB3,
   type FetchLike,
 } from '../src/cinema/gemini-client';
 import { getMetaPath, readInteractionId } from '../src/cinema/cache';
@@ -128,8 +133,10 @@ test('generateKeyframeNB21 calls Interactions API, converts non-PNG bytes via ff
 
     let capturedBody: Record<string, unknown> | undefined;
     let capturedUrl = '';
+    let capturedHeaders: Headers | undefined;
     const mockFetch: FetchLike = async (input, init) => {
       capturedUrl = String(input);
+      capturedHeaders = new Headers(init?.headers);
       capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
       return new Response(
         JSON.stringify({
@@ -159,8 +166,14 @@ test('generateKeyframeNB21 calls Interactions API, converts non-PNG bytes via ff
       fetchImpl: mockFetch,
     });
 
-    assert.match(capturedUrl, /\/v1beta\/interactions\?key=/);
-    assert.equal(capturedBody?.model, 'gemini-nano-banana-2.1');
+    assert.match(capturedUrl, /\/v1beta\/interactions$/);
+    assert.ok(!capturedUrl.includes('key='), 'API key must not be sent in URL query string');
+    assert.equal(
+      capturedHeaders?.get('x-goog-api-key'),
+      'AIzaSyFakeKeyForTest1234567890123456'
+    );
+    assert.equal(capturedHeaders?.get('api-revision'), GEMINI_API_REVISION);
+    assert.equal(capturedBody?.model, 'gemini-nano-banana-3');
     assert.equal(capturedBody?.previous_interaction_id, 'inter_prev_01');
     assert.deepEqual(capturedBody?.generation_config, { thinking_level: 'high' });
     assert.deepEqual(capturedBody?.response_format, {
@@ -205,6 +218,507 @@ test('generateKeyframeNB21 calls Interactions API, converts non-PNG bytes via ff
         return true;
       }
     );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('generateImageNB3 supports native RGBA transparency, 8K, ultrawide aspect ratios, writeMeta=false, and validates transparent+jpeg', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-nb3-alpha-'));
+  try {
+    // 1. Rejects invalid transparent + image/jpeg combination before making network calls
+    await assert.rejects(
+      generateImageNB3({
+        prompt: 'Compass icon',
+        outPath: path.join(dir, 'invalid.png'),
+        background: 'transparent',
+        mimeType: 'image/jpeg',
+        mock: true,
+      }),
+      /image\/png/i
+    );
+
+    // 2. Mock transparent mode creates true RGBA PNG (alpha=0 corner, alpha=255 center) and skips .meta.json when writeMeta=false
+    const mockTransparentPath = path.join(dir, 'transparent-mock.png');
+    const mockRes = await generateImageNB3({
+      prompt: 'Brass compass icon',
+      outPath: mockTransparentPath,
+      aspectRatio: '1:1',
+      imageSize: '8K',
+      background: 'transparent',
+      writeMeta: false,
+      mock: true,
+    });
+    assert.equal(mockRes.model, 'gemini-nano-banana-3');
+    assert.equal(mockRes.metaPath, undefined);
+    assert.equal(fs.existsSync(getMetaPath(mockTransparentPath)), false);
+    const decodedRgba = execFileSync(
+      'ffmpeg',
+      ['-v', 'error', '-i', mockTransparentPath, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'],
+      { maxBuffer: 16 * 1024 * 1024 }
+    );
+    assert.equal(decodedRgba[3], 0, 'Expected transparent corner alpha === 0');
+    const centerIdx = (Math.floor(mockRes.height / 2) * mockRes.width + Math.floor(mockRes.width / 2)) * 4;
+    assert.equal(decodedRgba[centerIdx + 3], 255, 'Expected opaque center subject alpha === 255');
+
+    // 3. Live Interactions API payload sends Api-Revision, background=transparent, mime_type=image/png, 8K, and 4:1
+    const pngB64 = fs.readFileSync(mockTransparentPath).toString('base64');
+    let capturedBody: Record<string, unknown> | undefined;
+    let capturedRevision: string | null = null;
+    const mockFetch: FetchLike = async (_url, init) => {
+      capturedRevision = new Headers(init?.headers).get('api-revision');
+      capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          id: 'inter_nb3_transparent_8k',
+          status: 'completed',
+          outputs: [{ type: 'image', mime_type: 'image/png', data: pngB64 }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const apiOut = path.join(dir, 'nb3-wide-8k.png');
+    const apiRes = await generateImageNB3({
+      apiKey: 'AIzaSyFakeNb3TestKey123456789012345',
+      prompt: 'Panoramic brass astrolabe',
+      outPath: apiOut,
+      aspectRatio: '4:1',
+      imageSize: '8K',
+      background: 'transparent',
+      thinkingLevel: 'medium',
+      writeMeta: false,
+      fetchImpl: mockFetch,
+    });
+    assert.equal(capturedRevision, GEMINI_API_REVISION);
+    assert.equal(capturedBody?.model, 'gemini-nano-banana-3');
+    assert.deepEqual(capturedBody?.generation_config, { thinking_level: 'medium' });
+    assert.deepEqual(capturedBody?.response_format, {
+      type: 'image',
+      aspect_ratio: '4:1',
+      image_size: '8K',
+      background: 'transparent',
+      mime_type: 'image/png',
+    });
+    assert.equal(apiRes.interactionId, 'inter_nb3_transparent_8k');
+    assert.equal(fs.existsSync(getMetaPath(apiOut)), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('upscaleImageNB3 enforces task=upscale payload constraints and auto two-steps 1K -> 2K -> 8K', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-nb3-upscale-'));
+  try {
+    // Small 1K-tier input (640x360)
+    const src1k = path.join(dir, 'small-1k.png');
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=#334455:s=640x360:d=1',
+        '-frames:v',
+        '1',
+        src1k,
+      ],
+      { stdio: 'pipe' }
+    );
+
+    // Rejects direct 8K on 1K input when autoTwoStep8K=false
+    await assert.rejects(
+      upscaleImageNB3({
+        inputPath: src1k,
+        outPath: path.join(dir, 'fail-8k.png'),
+        targetSize: '8K',
+        autoTwoStep8K: false,
+        mock: true,
+      }),
+      /2K-tier input/i
+    );
+
+    // Auto two-step 1K -> 2K -> 8K calls Interactions API twice, strictly omitting text & aspect_ratio
+    const mid2kPng = path.join(dir, 'fixture-2k.png');
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=#334455:s=2720x1530:d=1',
+        '-frames:v',
+        '1',
+        mid2kPng,
+      ],
+      { stdio: 'pipe' }
+    );
+    const mid2kB64 = fs.readFileSync(mid2kPng).toString('base64');
+
+    const capturedBodies: Array<Record<string, unknown>> = [];
+    const mockFetch: FetchLike = async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      capturedBodies.push(body);
+      return new Response(
+        JSON.stringify({
+          id: `inter_up_${capturedBodies.length}`,
+          status: 'completed',
+          outputs: [{ type: 'image', mime_type: 'image/png', data: mid2kB64 }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    };
+
+    const out8k = path.join(dir, 'upscaled-8k.png');
+    const upRes = await upscaleImageNB3({
+      apiKey: 'AIzaSyFakeUpscaleKey123456789012345',
+      inputPath: src1k,
+      outPath: out8k,
+      targetSize: '8K',
+      fetchImpl: mockFetch,
+    });
+    assert.equal(capturedBodies.length, 2, 'Expected 2-step 1K -> 2K -> 8K calls');
+    assert.deepEqual(capturedBodies[0]?.generation_config, {
+      image_config: { task: 'upscale' },
+    });
+    assert.deepEqual(capturedBodies[0]?.response_format, {
+      type: 'image',
+      image_size: '2K',
+      mime_type: 'image/png',
+    });
+    assert.deepEqual(capturedBodies[1]?.response_format, {
+      type: 'image',
+      image_size: '8K',
+      mime_type: 'image/png',
+    });
+    for (const body of capturedBodies) {
+      const rf = body.response_format as Record<string, unknown>;
+      assert.equal(rf.aspect_ratio, undefined, 'aspect_ratio must be omitted for upscale');
+      const parts = body.input as Array<{ type: string }>;
+      assert.ok(parts.every((p) => p.type === 'image'), 'text parts must be omitted for upscale');
+    }
+    assert.equal(upRes.interactionId, 'inter_up_2');
+    assert.ok(fs.existsSync(out8k));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('editImageWithMaskNB3 validates PNG binary mask invariants and sends image_metadata annotations', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-nb3-mask-'));
+  try {
+    const basePng = path.join(dir, 'base.png');
+    const validMaskPng = path.join(dir, 'mask-valid.png');
+    const blackMaskPng = path.join(dir, 'mask-black.png');
+    const wrongSizeMaskPng = path.join(dir, 'mask-wrong-size.png');
+    const jpgMask = path.join(dir, 'mask.jpg');
+
+    generateMockPng(basePng, 'BASE', '16:9'); // 1280x720
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=black:s=1280x720:d=1',
+        '-vf',
+        'drawbox=x=200:y=200:w=200:h=200:color=white:t=fill',
+        '-frames:v',
+        '1',
+        validMaskPng,
+      ],
+      { stdio: 'pipe' }
+    );
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=black:s=1280x720:d=1',
+        '-frames:v',
+        '1',
+        blackMaskPng,
+      ],
+      { stdio: 'pipe' }
+    );
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=white:s=640x360:d=1',
+        '-frames:v',
+        '1',
+        wrongSizeMaskPng,
+      ],
+      { stdio: 'pipe' }
+    );
+    execFileSync(
+      'ffmpeg',
+      [
+        '-y',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=white:s=1280x720:d=1',
+        '-frames:v',
+        '1',
+        jpgMask,
+      ],
+      { stdio: 'pipe' }
+    );
+
+    // Rejects JPEG mask, all-black mask, and mismatched dimensions
+    await assert.rejects(
+      editImageWithMaskNB3({
+        baseImagePath: basePng,
+        maskPath: jpgMask,
+        prompt: 'Edit',
+        outPath: path.join(dir, 'bad1.png'),
+        mock: true,
+      }),
+      /PNG/i
+    );
+    await assert.rejects(
+      editImageWithMaskNB3({
+        baseImagePath: basePng,
+        maskPath: blackMaskPng,
+        prompt: 'Edit',
+        outPath: path.join(dir, 'bad2.png'),
+        mock: true,
+      }),
+      /zero editable white pixels/i
+    );
+    await assert.rejects(
+      editImageWithMaskNB3({
+        baseImagePath: basePng,
+        maskPath: wrongSizeMaskPng,
+        prompt: 'Edit',
+        outPath: path.join(dir, 'bad3.png'),
+        mock: true,
+      }),
+      /must exactly match/i
+    );
+
+    // Live payload sends base_image + mask annotations & response_modalities
+    const baseB64 = fs.readFileSync(basePng).toString('base64');
+    let capturedBody: Record<string, unknown> | undefined;
+    const mockFetch: FetchLike = async (_url, init) => {
+      capturedBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          id: 'inter_nb3_mask_01',
+          status: 'completed',
+          outputs: [{ type: 'image', mime_type: 'image/png', data: baseB64 }],
+        }),
+        { status: 200 }
+      );
+    };
+
+    const outMasked = path.join(dir, 'masked-out.png');
+    const res = await editImageWithMaskNB3({
+      apiKey: 'AIzaSyFakeMaskKey123456789012345678',
+      baseImagePath: basePng,
+      maskPath: validMaskPng,
+      prompt: 'Turn on the brass lamp inside the masked region.',
+      outPath: outMasked,
+      fetchImpl: mockFetch,
+    });
+    assert.equal(res.interactionId, 'inter_nb3_mask_01');
+    assert.deepEqual(capturedBody?.response_modalities, ['text', 'image']);
+    const parts = capturedBody?.input as Array<{
+      type: string;
+      annotations?: Array<{ type: string; reference_type: string }>;
+    }>;
+    assert.deepEqual(parts[0]?.annotations, [
+      { type: 'image_metadata', reference_type: 'base_image' },
+    ]);
+    assert.deepEqual(parts[1]?.annotations, [
+      { type: 'image_metadata', reference_type: 'mask' },
+    ]);
+    assert.equal(parts[2]?.type, 'text');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('generateImagesBatchNB3 handles inline and JSONL file-based Batch API flows', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-nb3-batch-'));
+  try {
+    const samplePng = path.join(dir, 'sample.png');
+    generateMockPng(samplePng, 'BATCH', '16:9');
+    const sampleB64 = fs.readFileSync(samplePng).toString('base64');
+
+    // 1. Inline batch flow (submit -> poll RUNNING -> SUCCEEDED -> inlinedResponses)
+    let pollCount = 0;
+    let submitUrl = '';
+    const inlineFetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (url.includes(':batchGenerateContent') && method === 'POST') {
+        submitUrl = url;
+        return new Response(
+          JSON.stringify({
+            name: 'batches/inline_job_1',
+            metadata: { state: 'BATCH_STATE_PENDING' },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith('/v1beta/batches/inline_job_1') && method === 'GET') {
+        pollCount += 1;
+        if (pollCount === 1) {
+          return new Response(
+            JSON.stringify({
+              name: 'batches/inline_job_1',
+              state: 'BATCH_STATE_RUNNING',
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            name: 'batches/inline_job_1',
+            state: 'BATCH_STATE_SUCCEEDED',
+            dest: {
+              inlinedResponses: {
+                responses: [
+                  {
+                    metadata: { key: 'shot_b' },
+                    response: {
+                      candidates: [
+                        {
+                          content: {
+                            parts: [{ inlineData: { mimeType: 'image/png', data: sampleB64 } }],
+                          },
+                        },
+                      ],
+                    },
+                  },
+                  {
+                    metadata: { key: 'shot_a' },
+                    response: {
+                      candidates: [
+                        {
+                          content: {
+                            parts: [{ inlineData: { mimeType: 'image/png', data: sampleB64 } }],
+                          },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(`Unexpected ${method} ${url}`, { status: 404 });
+    };
+
+    const outA = path.join(dir, 'a.png');
+    const outB = path.join(dir, 'b.png');
+    const inlineMap = await generateImagesBatchNB3({
+      apiKey: 'AIzaSyFakeBatchKey12345678901234567',
+      items: [
+        { key: 'shot_a', prompt: 'Wide workshop', outPath: outA },
+        { key: 'shot_b', prompt: 'Close-up lamp', outPath: outB },
+      ],
+      pollIntervalMs: 1,
+      fetchImpl: inlineFetch,
+    });
+    assert.match(submitUrl, /models\/gemini-nano-banana-3:batchGenerateContent$/);
+    assert.equal(pollCount, 2);
+    assert.equal(inlineMap.size, 2);
+    assert.ok(fs.existsSync(outA) && fs.existsSync(outB));
+    assert.equal(readInteractionId(outA), 'batch:batches/inline_job_1:shot_a');
+
+    // 2. File-based JSONL batch flow when payload exceeds inlinePayloadLimitBytes
+    let uploadedJsonl = false;
+    let downloadedResults = false;
+    const fileFetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (url.includes('/upload/v1beta/files') && method === 'POST') {
+        uploadedJsonl = true;
+        return new Response(
+          JSON.stringify({
+            file: {
+              name: 'files/batch_in_1',
+              uri: 'https://generativelanguage.googleapis.com/v1beta/files/batch_in_1',
+              mimeType: 'application/jsonl',
+              state: 'ACTIVE',
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes(':batchGenerateContent') && method === 'POST') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          batch?: { inputConfig?: { fileName?: string } };
+        };
+        assert.equal(body.batch?.inputConfig?.fileName, 'files/batch_in_1');
+        return new Response(
+          JSON.stringify({
+            name: 'batches/file_job_2',
+            state: 'BATCH_STATE_SUCCEEDED',
+            done: true,
+            response: { responsesFile: 'files/batch_out_2' },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('files/batch_out_2:download')) {
+        downloadedResults = true;
+        const line = JSON.stringify({
+          key: 'shot_c',
+          response: {
+            candidates: [
+              {
+                content: {
+                  parts: [{ inlineData: { mimeType: 'image/png', data: sampleB64 } }],
+                },
+              },
+            ],
+          },
+        });
+        return new Response(`${line}\n`, { status: 200 });
+      }
+      return new Response(`Unexpected ${method} ${url}`, { status: 404 });
+    };
+
+    const outC = path.join(dir, 'c.png');
+    const fileMap = await generateImagesBatchNB3({
+      apiKey: 'AIzaSyFakeBatchKey12345678901234567',
+      items: [{ key: 'shot_c', prompt: 'Lantern close-up', outPath: outC }],
+      inlinePayloadLimitBytes: 1,
+      pollIntervalMs: 1,
+      fetchImpl: fileFetch,
+    });
+    assert.equal(uploadedJsonl, true);
+    assert.equal(downloadedResults, true);
+    assert.equal(fileMap.size, 1);
+    assert.ok(fs.existsSync(outC));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -309,7 +823,7 @@ test('generateVideoOmni validates limits/tags and runs mock & Files+Interactions
         );
       }
 
-      if (url.includes('/v1beta/interactions?') && method === 'POST') {
+      if (url.endsWith('/v1beta/interactions') && method === 'POST') {
         interactionPostBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
         return new Response(
           JSON.stringify({
@@ -430,7 +944,7 @@ test('generateKeyframeNB21 switches from inline base64 to Files URI above 12 MB 
         );
       }
 
-      if (url.includes('/v1beta/interactions?') && method === 'POST') {
+      if (url.endsWith('/v1beta/interactions') && method === 'POST') {
         capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
         return new Response(
           JSON.stringify({
@@ -485,6 +999,103 @@ test('generateKeyframeNB21 switches from inline base64 to Files URI above 12 MB 
   }
 });
 
+test('generateKeyframeNB21 and generateVideoOmni extract media from live Interactions API steps[].content', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-steps-'));
+  try {
+    const samplePng = path.join(dir, 'sample.png');
+    const sampleMp4 = path.join(dir, 'sample.mp4');
+    generateMockPng(samplePng, 'STEPS_IMG', '16:9');
+    generateMockMp4(sampleMp4, 3, '16:9');
+    const pngB64 = fs.readFileSync(samplePng).toString('base64');
+    const mp4Bytes = fs.readFileSync(sampleMp4);
+
+    const nb21Fetch: FetchLike = async () =>
+      new Response(
+        JSON.stringify({
+          id: 'inter_steps_img',
+          status: 'completed',
+          steps: [
+            { type: 'user_input', content: [{ type: 'text', text: 'hi' }] },
+            { type: 'thought', signature: 'abc' },
+            {
+              type: 'model_output',
+              content: [{ type: 'image', mime_type: 'image/png', data: pngB64 }],
+            },
+          ],
+        }),
+        { status: 200 }
+      );
+
+    const outImg = path.join(dir, 'out-steps.png');
+    const imgRes = await generateKeyframeNB21({
+      apiKey: 'AIzaSyFakeStepsTestKey12345678901234',
+      prompt: 'Brass lantern',
+      outPath: outImg,
+      fetchImpl: nb21Fetch,
+    });
+    assert.equal(imgRes.interactionId, 'inter_steps_img');
+    assert.ok(fs.existsSync(outImg));
+
+    const omniFetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (url.includes('/upload/v1beta/files') && method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            file: {
+              name: 'files/step_img_1',
+              uri: 'https://generativelanguage.googleapis.com/v1beta/files/step_img_1',
+              mimeType: 'image/png',
+              state: 'ACTIVE',
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith('/v1beta/interactions') && method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            id: 'inter_steps_vid',
+            status: 'completed',
+            steps: [
+              {
+                type: 'model_output',
+                content: [
+                  {
+                    type: 'video',
+                    mime_type: 'video/mp4',
+                    uri: 'https://generativelanguage.googleapis.com/v1beta/files/step_vid_out',
+                  },
+                ],
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/v1beta/files/step_vid_out')) {
+        return new Response(mp4Bytes, { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    };
+
+    const outVid = path.join(dir, 'out-steps.mp4');
+    const vidRes = await generateVideoOmni({
+      apiKey: 'AIzaSyFakeStepsTestKey12345678901234',
+      prompt: 'Lantern glows smoothly.',
+      firstFrame: samplePng,
+      outPath: outVid,
+      durationSec: 3,
+      pollIntervalMs: 1,
+      fetchImpl: omniFetch,
+    });
+    assert.equal(vidRes.interactionId, 'inter_steps_vid');
+    assert.ok(fs.existsSync(outVid));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('writeMetaFile recursively sanitizes secrets inside .meta.json payloads', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-cinema-meta-redact-'));
   try {
@@ -508,7 +1119,7 @@ test('writeMetaFile recursively sanitizes secrets inside .meta.json payloads', a
   }
 });
 
-test('resolveStabilizerScriptPath resolves to existing stabilize_cinema_shot.py and dry-run emits v3 plan JSON', () => {
+test('resolveStabilizerScriptPath resolves to existing stabilize_cinema_shot.py and dry-run emits v4 plan JSON', () => {
   const scriptPath = resolveStabilizerScriptPath();
   assert.ok(scriptPath.endsWith('stabilize_cinema_shot.py'));
   assert.ok(fs.existsSync(scriptPath));
@@ -528,16 +1139,31 @@ test('resolveStabilizerScriptPath resolves to existing stabilize_cinema_shot.py 
         mockMp4,
         '--out',
         outMp4,
+        '--camera-mode',
+        'static',
+        '--bg-freeze',
+        '0.65',
+        '--mc-deboil',
+        'on',
         '--deboil',
         'mild',
+        '--lock-roi',
+        '10,20,100,200',
+        '--lock-roi-source',
+        mockMp4,
         '--dry-run',
       ],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
     );
     const plan = JSON.parse(stdout) as Record<string, unknown>;
-    assert.equal(plan.version, 'v3');
+    assert.equal(plan.version, 'v4');
+    assert.equal(plan.backend, 'opencv_v4');
+    assert.equal(plan.camera_mode_arg, 'static');
+    assert.equal(plan.bg_freeze, 0.65);
+    assert.equal(plan.mc_deboil, 'on');
     assert.equal(plan.deboil, 'mild');
-    assert.equal(plan.backend, 'opencv_v3');
+    assert.deepEqual(plan.lock_rois, [[10, 20, 100, 200]]);
+    assert.equal(plan.lock_roi_source, fs.realpathSync(mockMp4));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -561,7 +1187,7 @@ test('stabilizeShot ffmpeg fallback produces valid MP4 and writes .stab.json aud
 
     assert.equal(summary.backend, 'ffmpeg_fallback');
     assert.equal(summary.deboil, 'mild');
-    assert.equal(summary.version, 'v3');
+    assert.equal(summary.version, 'v4');
     assert.ok(fs.existsSync(stabMp4) && fs.statSync(stabMp4).size > 1000);
     assert.ok(fs.existsSync(auditJsonPath));
 
@@ -570,7 +1196,7 @@ test('stabilizeShot ffmpeg fallback produces valid MP4 and writes .stab.json aud
     ) as Record<string, unknown>;
     assert.equal(audit.backend, 'ffmpeg_fallback');
     assert.equal(audit.deboil, 'mild');
-    assert.equal(audit.version, 'v3');
+    assert.equal(audit.version, 'v4');
 
     // Verify valid MP4 via ffprobe
     const probe = JSON.parse(
@@ -681,9 +1307,9 @@ test('runDoctorCommand reports Cinema Studio GEMINI_API_KEY and uv diagnostics w
     const missingOutput = await captureDoctorOutput();
     assert.match(missingOutput, /Gemini API Key \(Cinema Studio\)/);
     assert.match(missingOutput, /--mock and --dry-run work without it/);
-    assert.match(missingOutput, /uv Python Runner \(Cinema Stabilizer v3\)/);
+    assert.match(missingOutput, /uv Python Runner \(Cinema Stabilizer v4\)/);
     if (hasUvBinary()) {
-      assert.match(missingOutput, /OpenCV 6-DOF \+ DIS stabilizer enabled/);
+      assert.match(missingOutput, /OpenCV 6-DOF \+ Ghost-Free Freeze \+ DIS MC-DeBoil stabilizer enabled/);
     } else {
       assert.match(missingOutput, /FFmpeg fallback/);
     }
@@ -700,7 +1326,7 @@ test('runDoctorCommand reports Cinema Studio GEMINI_API_KEY and uv diagnostics w
 
     const configuredOutput = await captureDoctorOutput();
     assert.match(configuredOutput, /✅\s+Gemini API Key \(Cinema Studio\)/);
-    assert.match(configuredOutput, /uv Python Runner \(Cinema Stabilizer v3\)/);
+    assert.match(configuredOutput, /uv Python Runner \(Cinema Stabilizer v4\)/);
     assert.ok(
       !configuredOutput.includes(secretValue),
       'GEMINI_API_KEY value must NEVER be printed by doctor'

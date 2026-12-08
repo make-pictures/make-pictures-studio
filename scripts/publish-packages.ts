@@ -58,6 +58,7 @@ function isVersionAlreadyPublished(name: string, version: string): boolean {
       encoding: 'utf8',
       cwd: ROOT_DIR,
       stdio: ['ignore', 'pipe', 'ignore'],
+      shell: process.platform === 'win32',
     });
 
     if (result.status === 0 && result.stdout) {
@@ -95,7 +96,7 @@ async function main(): Promise<void> {
   const isCi = process.env.GITHUB_ACTIONS === 'true';
 
   console.log('==============================================================');
-  console.log(' 🚀 make.pictures — Topological npm Package Publisher (v3.0)');
+  console.log(' 🚀 make.pictures — Topological npm Package Publisher');
   console.log('    https://make.pictures');
   console.log('==============================================================');
   console.log(`  • Mode:        ${dryRun ? 'DRY RUN (no registry mutation)' : 'LIVE PUBLISH'}`);
@@ -166,6 +167,7 @@ async function main(): Promise<void> {
       stdio: 'inherit',
       cwd: ROOT_DIR,
       env: process.env,
+      shell: process.platform === 'win32',
     });
 
     if (result.status !== 0) {

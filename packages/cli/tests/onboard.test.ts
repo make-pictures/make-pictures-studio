@@ -145,7 +145,7 @@ export const RemotionRoot: React.FC = () => (
     assert.ok(parsed.run);
     assert.match(parsed.run, /@make-pictures\/remotion@latest/);
     assert.match(parsed.run, /make-pictures init/);
-    assert.match(parsed.run, /remotion skills add/);
+    assert.match(parsed.run, /make-pictures onboard init/);
 
     // Running init in-place MUST preserve src/Root.tsx verbatim and sync skills
     let remotionSkillsCalled = false;
@@ -424,8 +424,8 @@ test('bootstrap in empty directory scaffolds into . with tandem remotion skills 
     assert.equal(parsed.next, 'run');
     assert.ok(parsed.run);
     assert.match(parsed.run, /npx -y create-make-pictures@latest \. --lang=pl/);
-    assert.match(parsed.run, /remotion skills add/);
     assert.match(parsed.run, /npm run onboard -- init --lang=pl/);
+    assert.doesNotMatch(parsed.run, /make-pictures init/);
   } finally {
     fs.rmSync(emptyDir, { recursive: true, force: true });
   }
@@ -485,7 +485,6 @@ test('bootstrap in existing non-Remotion app asks saas vs standalone and --mode=
     assert.ok(parsedSaas.run);
     assert.match(parsedSaas.run, /@make-pictures\/remotion@latest/);
     assert.match(parsedSaas.run, /@make-pictures\/cli@latest/);
-    assert.match(parsedSaas.run, /remotion skills add/);
     assert.match(parsedSaas.run, /make-pictures init --dir=videos --lang=pl/);
     assert.doesNotMatch(parsedSaas.run, /vite/i);
   } finally {

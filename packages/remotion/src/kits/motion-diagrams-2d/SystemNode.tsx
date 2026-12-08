@@ -1,25 +1,31 @@
 import React from 'react';
-import type { LucideIcon } from 'lucide-react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
+import { computeCircleOfConfusionPx, getTactileSurfaceStyle } from '../../optics';
 import {
-  ClippedSurfaceChrome,
   SPRING_PRESETS,
-  computeCircleOfConfusionPx,
-  createSeededRandom,
   formatFontFamilyCss,
   formatHeadingText,
   getCardChromeStyle,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveArtWorld,
   resolveStyleOptics,
   useStudioStyle,
   type ArtWorld,
-} from "../..";
+} from '../../style';
+import { createSeededRandom } from '../../utils/prng';
 import {
   useMotionDiagramFocus,
   type MotionDiagramFocusState,
 } from './MotionDiagramStage2D';
+
+export type SystemNodeIconComponent = React.ComponentType<{
+  size?: number | string;
+  color?: string;
+  strokeWidth?: number | string;
+  className?: string;
+  style?: React.CSSProperties;
+}>;
 
 export interface SystemNodeProps {
   id: string;
@@ -32,7 +38,7 @@ export interface SystemNodeProps {
   badge?: string;
   statusText?: string;
   activeStatusText?: string;
-  icon?: LucideIcon;
+  icon?: SystemNodeIconComponent;
   x: number;
   y: number;
   width?: number;

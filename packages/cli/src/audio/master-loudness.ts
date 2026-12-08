@@ -18,7 +18,7 @@ export interface MasterLoudnessResult {
   targetLufs: number;
 }
 
-function hasAudioStream(filePath: string): boolean {
+export function hasAudioStream(filePath: string): boolean {
   try {
     const out = execFileSync(
       'ffprobe',

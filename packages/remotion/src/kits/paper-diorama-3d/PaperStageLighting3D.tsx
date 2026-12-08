@@ -14,6 +14,7 @@ export const PaperCameraRig3D: React.FC<PaperCameraRig3DProps> = ({
   fov = 34,
 }) => {
   const camera = useThree((state) => state.camera);
+  const invalidate = useThree((state) => state.invalidate);
   const [camX, camY, camZ] = cameraPos;
   const [lookX, lookY, lookZ] = lookAt;
 
@@ -24,7 +25,8 @@ export const PaperCameraRig3D: React.FC<PaperCameraRig3DProps> = ({
     }
     camera.lookAt(lookX, lookY, lookZ);
     camera.updateProjectionMatrix();
-  }, [camera, camX, camY, camZ, lookX, lookY, lookZ, fov]);
+    invalidate();
+  }, [camera, invalidate, camX, camY, camZ, lookX, lookY, lookZ, fov]);
 
   return null;
 };

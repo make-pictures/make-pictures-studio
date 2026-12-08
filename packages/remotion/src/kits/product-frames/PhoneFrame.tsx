@@ -1,6 +1,6 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
-import { getStyleSpringConfig, useStudioStyle } from "../..";
+import { getStyleSpringConfig, useStudioStyle } from '../../style';
 import { FrameMedia, type FrameMediaProps } from './frameMedia';
 
 export interface PhoneFrameProps extends FrameMediaProps {

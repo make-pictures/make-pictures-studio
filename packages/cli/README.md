@@ -53,6 +53,12 @@ npx make-pictures render ProductLaunch
 
 # Export 7 flagship Remotion Elements payloads (@remotion/studio-protocol)
 npx make-pictures elements build --out=dist/elements
+
+# Declarative AI Cinema Studio v4 (Cast & 360° Set Bibles -> NB2.1 -> Omni 1.2 -> Stabilizer v4 -> Remotion)
+npx make-pictures cinema init my-short --lang=en
+npx make-pictures cinema cast my-short && npx make-pictures cinema set my-short
+npx make-pictures cinema keyframes my-short --scene=s01 && npx make-pictures cinema render my-short --scene=s01
+npx make-pictures cinema export-remotion my-short --scene=s01
 ```
 
 ## Links

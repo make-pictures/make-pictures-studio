@@ -1,4 +1,4 @@
-# CLAUDE.md — make.pictures v3.0 Instructions (Remotion Toolkit)
+# CLAUDE.md — make.pictures Instructions (Remotion Toolkit)
 
 **make.pictures** ([https://make.pictures](https://make.pictures)) is a `60 FPS` **Production & Audio/QA Toolkit for Remotion + AI Agents**: `@make-pictures/remotion` (2D/2.5D/3D kits, 10 styles, StyleLab, Remotion Elements, Disney kinematics, 3D SAT collision proofs), `@make-pictures/cli`, and ultra-thin `create-make-pictures`.
 
@@ -15,8 +15,8 @@
 - `new <slug> [--space=2d|2.5d|3d] [--kit=...] [--style=...] [--lang=pl|en]` — Scaffold `src/videos/<slug>/` (`audio.json` + `<Comp>.tsx`) and register `<Composition>` directly in `src/Root.tsx`.
 - `voices [--lang=pl|en] [--audition="..." --voice=<id>]` — Browse native ElevenLabs voices (never use English premade voices like Liam/Sarah/Brian/George for Polish!).
 - `audio [slug] [--mock] [--force]` (shortcuts: `music`, `sfx`) — Lint phonetics & `eleven_v4`/`eleven_v3` tags/stability, synthesize `public/audio/<slug>/*.mp3` + `generated/audio-manifest.ts` (TTS, `dialogueInputs` Text-to-Dialogue with `voiceSegments`, AI Music, AI SFX).
-- `image "<prompt>" --style=<id> --out=...` / `cutout <file> --out=...` / `assets clean-scan|sheet` — Style-anchored zero-text rasters, lossless `/SMask` or Exterior Border Flood-Fill cutouts (never global white thresholding `rgb > 245 => alpha = 0`), scan border cleanup, and dark-checkerboard contact sheets.
-- `cinema <init|cast|set|keyframes|render|audio|export-remotion> <slug>` — AI Cinema Storyboard & Gemini Omni 1.2 pipeline: Cast/Set Bibles (`previous_interaction_id`), NB2.1 keyframes (`<= 14` refs) + `review.html`, Omni 1.2 video (`<= 6` images, no `<FIRST_FRAME>` tags) + v3 6-DOF stabilizer, `-14 LUFS` A2 audio mix, and `@make-pictures/remotion/kits/cinema` (`<CinemaSequence />`, `<CinemaShotPlate />`).
+- `image "<prompt>" --style=<id> --out=... [--transparent] [--size=1K..8K] [--refs=...]` / `cutout <file> --out=...` / `assets clean-scan|sheet` — Style-anchored NB3 (`gemini-nano-banana-3`) zero-text rasters & native RGBA cutouts, lossless `/SMask` or Exterior Border Flood-Fill cutouts (never global white thresholding `rgb > 245 => alpha = 0`), scan cleanup, and dark-checkerboard sheets.
+- `cinema <init|cast|set|keyframes|render|audio|export-remotion> <slug>` — AI Cinema Storyboard & Gemini Omni 1.2 pipeline: Cast/Set Bibles (`previous_interaction_id`, `transparent`, 360° + optical crops), NB3 keyframes (`<= 14` refs, up to `8K`, `skipSetTopology`, `startFromKeyframe`) + `review.html` (timecoded dialogue cues), Omni 1.2 video (`<= 6` images, no `<FIRST_FRAME>`) + Stabilizer v4 (6-DOF + ghost-free freeze + DIS MC-deboil + ROI lock), `-14 LUFS` A2 audio mix (`music.loop`), and `@make-pictures/remotion/kits/cinema` (`<CinemaSequence />`, `<CinemaShotPlate />`).
 - `studio` — Thin passthrough launching native **`npx remotion studio`** (edit Zod `schema` props & `StyleLab` live at `60 FPS`).
 - `qa <CompositionId> [--grid=auto] [--audio=<path>]` — Native `@remotion/renderer` `selectComposition` Director QA Gate + Auto-Grid Contact Sheet (`out/qa-<CompositionId>.png`).
 - `render <CompositionId> [outPath]` — `60 FPS` render (`--concurrency=100%`, auto `--gl=angle` for 3D) + EBU R128 `-14 LUFS` mastering.
@@ -35,6 +35,6 @@
 | 6-step workflow, `audio.json`, `make-pictures.json`, `src/Root.tsx`, pacing, `qa`, `render`, `elements` | `make-pictures-director` |
 | `DimensionalSpace × 10 styles`, `StyleLab`, `>= 18px` typography, `image` / `cutout` / `assets` hygiene | `art-direction-and-styles` |
 | ElevenLabs `eleven_v4`/`v3`, `dialogueInputs`, native PL/EN voices, phonetics, `SmartMusicBed`, `SoundCue`, `-14 LUFS` | `sound-and-music-design` |
-| All 2D kits (`editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `vfx`), optics & 2D camera | `kits-2d` |
+| All 2D kits (`editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`), optics & 2D camera | `kits-2d` |
 | 2.5D/3D kits (`paper-diorama-3d`, `isometric-3d`, `tactile-3d`), Disney kinematics, 3D Shot DSL camera & 15-axis OBB SAT collision audit | `kits-3d-and-kinematics` |
-| AI Cinema pipeline (`cinema init\|cast\|set\|keyframes\|render\|audio\|export-remotion`), NB2.1 + Omni 1.2 invariants, v3 6-DOF stabilizer, `review.html` & `kits/cinema` | `cinema-storyboard-omni` |
+| AI Cinema pipeline (`cinema init\|cast\|set\|keyframes\|render\|audio\|export-remotion`), 360° optical crops, NB3 + Omni 1.2 invariants, Stabilizer v4, Shot-Reverse-Shot + timecoded dialogue, `review.html` & `kits/cinema` | `cinema-storyboard-omni` |

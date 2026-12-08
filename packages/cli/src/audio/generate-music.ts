@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ElevenLabsClient, type Music } from '@elevenlabs/elevenlabs-js';
@@ -7,7 +6,7 @@ import type {
   MusicMoodPreset,
   MusicScoreSpec,
 } from '@make-pictures/remotion/types';
-import { assertSafeIdSegment } from '../utils/cli-helpers';
+import { assertSafeIdSegment, execFfmpegChecked } from '../utils/cli-helpers';
 
 export interface GeneratedMusicMetadata {
   id: string;
@@ -127,8 +126,7 @@ function synthesizeProceduralMusicMp3(
     MOOD_PRESET_FILTERS[moodPreset] ?? MOOD_PRESET_FILTERS['ambient-tech'];
   const lavfiGraph = filterBuilder(safeDuration);
 
-  execFileSync(
-    'ffmpeg',
+  execFfmpegChecked(
     [
       '-y',
       '-f',

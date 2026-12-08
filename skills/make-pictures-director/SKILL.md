@@ -3,7 +3,7 @@ name: make-pictures-director
 description: >-
   End-to-end 6-step production workflow for 60 FPS Remotion videos with
   @make-pictures/remotion and @make-pictures/cli (onboard, init, new, doctor,
-  styles, audio, voices, music, sfx, image, cutout, assets, qa, render,
+  styles, audio, voices, music, sfx, image, cutout, assets, cinema, qa, render,
   elements). Use whenever starting a new film, writing audio.json manifests,
   configuring make-pictures.json, pacing scenes (>= 4.5 s) with
   ContinuousSceneFlow, previewing in native npx remotion studio, running the
@@ -23,7 +23,7 @@ description: >-
 1. **Fresh Project (`npx create-make-pictures@latest my-films` or `npx -y @make-pictures/cli@latest onboard`):**
    - Scaffolds a standard Remotion 4 + React 19 project (`src/index.ts`, `src/Root.tsx` registering `StyleLab` from `@make-pictures/remotion/style-lab`, `remotion.config.ts`, `tsconfig.json`, `package.json`).
 2. **Existing Remotion Project (`npx make-pictures init`):**
-   - Installs `@make-pictures/remotion` + `@make-pictures/cli`, installs tandem `remotion-dev/skills` + the 5 `make.pictures` skills, and leaves your existing `src/Root.tsx` untouched.
+   - Installs `@make-pictures/remotion` + `@make-pictures/cli`, installs tandem `remotion-dev/skills` + the 6 `make.pictures` skills, and leaves your existing `src/Root.tsx` untouched.
 3. **Embedded Inside a SaaS / App Repo (`npx make-pictures init --dir=videos`):**
    - Scopes video source under `videos/` while keeping AI skills at repo root so agents can render real React components into `60 FPS` launch videos.
 4. **Live Web Embeds:** Import any `@make-pictures/remotion/kits/*` wrapped in `<StyleProvider>` inside `@remotion/player` (`<Player numberOfSharedAudioTags={32} />`) with zero MP4 rendering.

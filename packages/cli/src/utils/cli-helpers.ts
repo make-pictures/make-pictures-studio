@@ -23,6 +23,25 @@ export function getNpmCommand(): string {
   return process.platform === 'win32' ? 'npm.cmd' : 'npm';
 }
 
+export function getStringFlag(
+  flags: Record<string, string | boolean>,
+  key: string
+): string | undefined {
+  const val = flags[key];
+  return typeof val === 'string' && val.trim().length > 0
+    ? val.trim()
+    : undefined;
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 const SAFE_SHELL_TOKEN_RE = /^[A-Za-z0-9._/@:=-]+$/;
 
 /**

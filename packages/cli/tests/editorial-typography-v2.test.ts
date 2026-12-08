@@ -9,7 +9,6 @@ import { Thumbnail } from '@remotion/player';
 import { StyleProvider } from '../../remotion/src/index';
 import { scanTsxForSmallFontSizes } from '../src/director/audit-direction';
 import * as editorialCollage from '../../remotion/src/kits/editorial-collage';
-import * as kitsRoot from '../../remotion/src/kits/index';
 import {
   PaperRibbonTimeline,
   resolveActivePaperMilestoneId,
@@ -59,7 +58,7 @@ test('resolveActivePaperMilestoneId switches deterministically at fromFrame, res
   );
 });
 
-test('PaperRibbonTimeline, resolveActivePaperMilestoneId, and FloatingEditorialDisplay are exported from editorial-collage and kits root', () => {
+test('PaperRibbonTimeline, resolveActivePaperMilestoneId, and FloatingEditorialDisplay are exported from editorial-collage', () => {
   assert.equal(typeof PaperRibbonTimeline, 'function');
   assert.equal(typeof resolveActivePaperMilestoneId, 'function');
   assert.equal(typeof FloatingEditorialDisplay, 'function');
@@ -73,13 +72,6 @@ test('PaperRibbonTimeline, resolveActivePaperMilestoneId, and FloatingEditorialD
     editorialCollage.FloatingEditorialDisplay,
     FloatingEditorialDisplay
   );
-
-  assert.equal(kitsRoot.PaperRibbonTimeline, PaperRibbonTimeline);
-  assert.equal(
-    kitsRoot.resolveActivePaperMilestoneId,
-    resolveActivePaperMilestoneId
-  );
-  assert.equal(kitsRoot.FloatingEditorialDisplay, FloatingEditorialDisplay);
 });
 
 test('PaperRibbonTimeline.tsx and FloatingEditorialDisplay.tsx pass typography floor (>= 18px & >= 19px), Clean Frame 0, border-box, zero Math.random(), and frameless invariants', () => {

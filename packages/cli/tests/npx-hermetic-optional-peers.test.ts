@@ -160,15 +160,13 @@ test('built @make-pictures/remotion root, camera, kinematics, style-lab, and ele
       consumerNodeModules
     );
 
-    // Install ONLY 2D required peers — strictly NO three, @react-three/fiber, @react-three/drei, @remotion/three
+    // Install ONLY 2D required peers — strictly NO three, @react-three/*, @remotion/google-fonts, @remotion/zod-types, or lucide-react
     for (const peer of [
       'react',
       'react-dom',
       'scheduler',
       'remotion',
       '@remotion/media-utils',
-      '@remotion/google-fonts',
-      '@remotion/zod-types',
       'zod',
     ]) {
       symlinkThirdPartyPkg(peer, consumerNodeModules);
@@ -185,6 +183,13 @@ test('built @make-pictures/remotion root, camera, kinematics, style-lab, and ele
           import * as kin from '@make-pictures/remotion/kinematics';
           import * as lab from '@make-pictures/remotion/style-lab';
           import * as el from '@make-pictures/remotion/elements';
+          import * as ed from '@make-pictures/remotion/kits/editorial-collage';
+          import * as vec from '@make-pictures/remotion/kits/vector-scene-2d';
+          import * as diag from '@make-pictures/remotion/kits/motion-diagrams-2d';
+          import * as ktype from '@make-pictures/remotion/kits/kinetic-typography';
+          import * as data from '@make-pictures/remotion/kits/data-storytelling';
+          import * as prod from '@make-pictures/remotion/kits/product-frames';
+          import * as cin from '@make-pictures/remotion/kits/cinema';
           if (typeof mp.StyleProvider !== 'function') throw new Error('Missing StyleProvider');
           if (typeof mp.DirectorCamera2D !== 'function') throw new Error('Missing DirectorCamera2D');
           if (typeof cam.DirectorCamera3D !== 'function') throw new Error('Missing DirectorCamera3D');
@@ -192,6 +197,13 @@ test('built @make-pictures/remotion root, camera, kinematics, style-lab, and ele
           if (typeof kin.obbClearanceSat3D !== 'function') throw new Error('Missing obbClearanceSat3D');
           if (typeof lab.StyleLabComposition !== 'function') throw new Error('Missing StyleLabComposition');
           if (!Array.isArray(el.REMOTION_ELEMENTS_CATALOG) || el.REMOTION_ELEMENTS_CATALOG.length !== 7) throw new Error('Missing REMOTION_ELEMENTS_CATALOG');
+          if (typeof ed.EditorialDeskStage !== 'function') throw new Error('Missing EditorialDeskStage');
+          if (typeof vec.VectorSceneStage2D !== 'function') throw new Error('Missing VectorSceneStage2D');
+          if (typeof diag.MotionDiagramStage2D !== 'function') throw new Error('Missing MotionDiagramStage2D');
+          if (typeof ktype.WordByWordStage !== 'function') throw new Error('Missing WordByWordStage');
+          if (typeof data.DataStoryStage2D !== 'function') throw new Error('Missing DataStoryStage2D');
+          if (typeof prod.BrowserFrame !== 'function') throw new Error('Missing BrowserFrame');
+          if (typeof cin.CinemaSequence !== 'function') throw new Error('Missing CinemaSequence');
           console.log('OK_2D_REMOTION');
         `,
       ],

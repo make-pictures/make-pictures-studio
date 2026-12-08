@@ -1,0 +1,169 @@
+{
+  "id": "clockmakers-lantern",
+  "lang": "en",
+  "fps": 60,
+  "modelId": "eleven_v4",
+  "scenes": [
+    {
+      "id": "vo_arthur_01",
+      "title": "Shot 2 — Arthur on the missing lantern heart",
+      "durationInFrames": 300,
+      "durationInSeconds": 5.0,
+      "modelId": "eleven_v4",
+      "languageCode": "en",
+      "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+      "speaker": "Arthur",
+      "voiceEffect": "clean",
+      "voiceSettings": {
+        "stability": 0.5,
+        "similarityBoost": 0.82,
+        "style": 0.34,
+        "speed": 0.99,
+        "useSpeakerBoost": true
+      },
+      "text": "[thoughtful] Forty years of brass and springs... [warmly] and we are still missing the heart of the lantern."
+    },
+    {
+      "id": "vo_clara_01",
+      "title": "Shot 3 — Clara discovers Pip with the star prism",
+      "durationInFrames": 240,
+      "durationInSeconds": 4.0,
+      "modelId": "eleven_v4",
+      "languageCode": "en",
+      "voiceId": "EXAVITQu4vr4xnSDxMaL",
+      "speaker": "Clara",
+      "voiceEffect": "clean",
+      "voiceSettings": {
+        "stability": 0.48,
+        "similarityBoost": 0.8,
+        "style": 0.36,
+        "speed": 0.99,
+        "useSpeakerBoost": true
+      },
+      "text": "[excited] Arthur, look! Pip found the star prism hiding behind the pendulum."
+    },
+    {
+      "id": "vo_clara_02",
+      "title": "Shot 6A — Clara amazes at the starlight workshop",
+      "durationInFrames": 180,
+      "durationInSeconds": 3.0,
+      "modelId": "eleven_v4",
+      "languageCode": "en",
+      "voiceId": "EXAVITQu4vr4xnSDxMaL",
+      "speaker": "Clara",
+      "voiceEffect": "clean",
+      "voiceSettings": {
+        "stability": 0.5,
+        "similarityBoost": 0.8,
+        "style": 0.32,
+        "speed": 0.99,
+        "useSpeakerBoost": true
+      },
+      "text": "[amazed] You built a sky inside four walls."
+    },
+    {
+      "id": "vo_arthur_02",
+      "title": "Shot 6B — Arthur's warm closing reply",
+      "durationInFrames": 210,
+      "durationInSeconds": 3.5,
+      "modelId": "eleven_v4",
+      "languageCode": "en",
+      "voiceId": "JBFqnCBsd6RMkjVDRZzb",
+      "speaker": "Arthur",
+      "voiceEffect": "clean",
+      "voiceSettings": {
+        "stability": 0.52,
+        "similarityBoost": 0.82,
+        "style": 0.3,
+        "speed": 0.99,
+        "useSpeakerBoost": true
+      },
+      "text": "[warmly] Every story only needs one spark, Clara."
+    }
+  ],
+  "score": {
+    "id": "lantern_orrery_score",
+    "mode": "composition-plan",
+    "prompt": "Intimate cinematic storybook chamber score with delicate antique music-box celesta, soft pizzicato strings, warm cello melody, blooming into radiant sweeping orchestral strings and harp arpeggios of celestial wonder before resolving gently into a quiet celesta lullaby, instrumental only",
+    "moodPreset": "warm-story",
+    "forceInstrumental": true,
+    "durationSeconds": 52,
+    "baseVolume": 0.24,
+    "duckedVolume": 0.1,
+    "positiveGlobalStyles": [
+      "intimate cinematic storybook chamber orchestra",
+      "delicate antique celesta and warm solo cello",
+      "sweeping celestial harp and luminous strings bloom",
+      "Pixar and Studio Ghibli fairytale emotional warmth",
+      "instrumental only"
+    ],
+    "negativeGlobalStyles": [
+      "vocals",
+      "singing",
+      "choir lyrics",
+      "modern electronic drums",
+      "harsh distortion"
+    ],
+    "sections": [
+      {
+        "name": "Rainy Workshop Clockwork Prelude",
+        "durationMs": 18000,
+        "positiveLocalStyles": [
+          "delicate antique celesta ticking gently like a watchmaker workshop",
+          "warm intimate pizzicato strings and soft acoustic cello",
+          "cozy rainy-evening curiosity"
+        ],
+        "negativeLocalStyles": ["heavy brass", "percussion crash", "vocals"]
+      },
+      {
+        "name": "Starlight Orrery Awakening Bloom",
+        "durationMs": 18000,
+        "positiveLocalStyles": [
+          "shimmering harp glissando blooming into radiant sweeping orchestral strings",
+          "luminous major-key celestial wonder and golden warmth",
+          "graceful soaring melody"
+        ],
+        "negativeLocalStyles": ["dark dissonance", "aggressive drums", "vocals"]
+      },
+      {
+        "name": "Quiet Lantern Resolve",
+        "durationMs": 16000,
+        "positiveLocalStyles": [
+          "warm tender solo cello and soft music-box celesta",
+          "peaceful major chord decaying naturally to stillness"
+        ],
+        "negativeLocalStyles": ["abrupt cutoff", "loud cymbals", "vocals"]
+      }
+    ]
+  },
+  "sfx": [
+    {
+      "id": "workshop_tick_rain",
+      "prompt": "Soft cozy wooden clockmaker workshop ambience with gentle midnight rain tapping on glass and delicate antique pocket watch ticking, warm quiet room tone",
+      "durationSeconds": 5.5,
+      "fallbackPreset": "ambient-hum",
+      "promptInfluence": 0.7
+    },
+    {
+      "id": "pip_brass_chirp",
+      "prompt": "Charming tiny mechanical brass clockwork owl fluttering metallic wings softly and letting out a cute cheerful two-note music-box chime chirp, delicate studio foley",
+      "durationSeconds": 1.6,
+      "fallbackPreset": "chime",
+      "promptInfluence": 0.72
+    },
+    {
+      "id": "prism_iris_click",
+      "prompt": "Precision antique brass watchmaker gear click locking a crystal prism into place followed by a crisp crystalline resonant shimmer, clean macro foley",
+      "durationSeconds": 2.2,
+      "fallbackPreset": "click",
+      "promptInfluence": 0.75
+    },
+    {
+      "id": "starlight_orrery_bloom",
+      "prompt": "Magical warm celestial crystalline chime swell with shimmering glass harmonics and softly spinning brass astrolabe rings awakening across a room",
+      "durationSeconds": 4.2,
+      "fallbackPreset": "chime",
+      "promptInfluence": 0.72
+    }
+  ]
+}

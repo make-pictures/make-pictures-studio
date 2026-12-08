@@ -6,15 +6,15 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
-  createSeededRandom,
   formatFontFamilyCss,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioStyle,
-  type WordTimestamp,
-} from "../..";
+} from '../../style';
+import { type WordTimestamp } from '../../types';
+import { createSeededRandom } from '../../utils';
 import { SplitStorySlotContext } from './SplitStoryLayout';
 
 export interface HighlightQuoteStageProps {

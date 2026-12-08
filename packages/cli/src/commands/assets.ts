@@ -1,6 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  decomposeImageLayersNB3,
+  generateDensePerceptionMapNB3,
+  type DecomposedLayerEntry,
+  type FetchLike,
+} from '../cinema/gemini-client';
+import {
+  DensePerceptionMapTypeSchema,
+  type DensePerceptionMapType,
+  type KeyframeSize,
+} from '../cinema/schemas';
+import {
+  parseImageSizeFlag,
+  resolveConfiguredGeminiApiKey,
+} from '../utils/gemini-env';
+import {
   BITMAP_FONT_5X7,
   decodeBitmapToRgbaViaFfmpeg,
   writeRgbaPngViaFfmpeg,
@@ -890,5 +905,245 @@ export function runAssetsSheetCommand(
     width: grid.canvasWidth,
     height: grid.canvasHeight,
     files,
+  };
+}
+
+export interface AssetsDecomposeCommandOptions {
+  rootDir?: string;
+  cwd?: string;
+  dir?: string;
+  inputPath: string;
+  outDir: string;
+  layers?: number;
+  prompt?: string;
+  imageSize?: KeyframeSize | string;
+  model?: string;
+  preserveOriginalBgOutsideFg?: boolean;
+  mock?: boolean;
+  apiKey?: string;
+  fetchImpl?: FetchLike;
+}
+
+export interface AssetsDecomposeCommandResult {
+  outDir: string;
+  manifestPath: string;
+  qaSheetPath: string;
+  interactionId: string;
+  model: string;
+  width: number;
+  height: number;
+  layers: DecomposedLayerEntry[];
+  preservedOriginalBg: boolean;
+  mock: boolean;
+}
+
+/**
+ * Decomposes an image into 3–6 full-canvas PNG layers (Layer 0 inpainted background +
+ * Layers 1..N transparent RGBA subjects) via Nano Banana 3 Layer Decomposition, and
+ * emits a dark-checkerboard QA contact sheet for immediate visual verification.
+ */
+export async function runAssetsDecomposeCommand(
+  options: AssetsDecomposeCommandOptions
+): Promise<AssetsDecomposeCommandResult> {
+  const { rootDir, studioDir } = resolveWorkspaceContext({
+    cwd: options.cwd ?? options.rootDir,
+    dir: options.dir,
+  });
+  const baseDir = options.dir?.trim() ? studioDir : rootDir;
+
+  const resolvedInput = path.resolve(baseDir, options.inputPath);
+  if (!fs.existsSync(resolvedInput)) {
+    throw new Error(
+      `Decompose input file not found: ${path.relative(baseDir, resolvedInput) || options.inputPath}`
+    );
+  }
+  assertFfmpegInstalled('assets decompose');
+
+  const imageSize = parseImageSizeFlag(options.imageSize, '2K');
+
+  const layerCount = options.layers ?? 4;
+  if (!Number.isFinite(layerCount) || layerCount < 3 || layerCount > 6) {
+    throw new Error(
+      `Invalid --layers value "${String(options.layers)}". Nano Banana 3 Layer Decomposition supports 3 to 6 layers.`
+    );
+  }
+
+  const mock = Boolean(options.mock);
+  const apiKey = resolveConfiguredGeminiApiKey(rootDir, options.apiKey);
+  if (!apiKey && !mock) {
+    throw new Error(
+      'GEMINI_API_KEY (Paid Tier) is required for `make-pictures assets decompose`. Add GEMINI_API_KEY to .env.local or pass --mock for offline testing.'
+    );
+  }
+
+  const resolvedOutDir = path.resolve(baseDir, options.outDir);
+  const result = await decomposeImageLayersNB3({
+    apiKey: mock ? undefined : apiKey,
+    inputPath: resolvedInput,
+    outDir: resolvedOutDir,
+    layerCount,
+    prompt: options.prompt,
+    imageSize,
+    model: options.model,
+    preserveOriginalBgOutsideFg: options.preserveOriginalBgOutsideFg,
+    mock,
+    fetchImpl: options.fetchImpl,
+  });
+
+  const qaSheetOut = path.join(resolvedOutDir, '_qa-layers-contact-sheet.png');
+  runAssetsSheetCommand({
+    cwd: options.cwd ?? options.rootDir,
+    dir: options.dir,
+    dirPath: resolvedOutDir,
+    outPath: qaSheetOut,
+    cols: Math.min(4, Math.max(1, result.layers.length)),
+  });
+
+  console.log(
+    `✅ Decomposed ${result.layers.length} layers (${result.width}x${result.height}) → ${path.relative(rootDir, resolvedOutDir)}`
+  );
+
+  return {
+    ...result,
+    qaSheetPath: qaSheetOut,
+  };
+}
+
+export interface AssetsMapsCommandOptions {
+  rootDir?: string;
+  cwd?: string;
+  dir?: string;
+  inputPath: string;
+  outDir: string;
+  types?: Array<DensePerceptionMapType | string>;
+  imageSize?: KeyframeSize | string;
+  model?: string;
+  mock?: boolean;
+  apiKey?: string;
+  fetchImpl?: FetchLike;
+}
+
+export interface AssetsMapsCommandResult {
+  outDir: string;
+  manifestPath: string;
+  model: string;
+  maps: Record<
+    string,
+    { type: DensePerceptionMapType; file: string; absPath: string; width: number; height: number }
+  >;
+  mock: boolean;
+}
+
+/**
+ * Generates pixel-aligned dense visual perception PNG maps (`depth`, `normals`, `instances`)
+ * via Nano Banana 3 for `tactile-3d` dynamic relighting, displacement, and 2.5D DoF.
+ */
+export async function runAssetsMapsCommand(
+  options: AssetsMapsCommandOptions
+): Promise<AssetsMapsCommandResult> {
+  const { rootDir, studioDir } = resolveWorkspaceContext({
+    cwd: options.cwd ?? options.rootDir,
+    dir: options.dir,
+  });
+  const baseDir = options.dir?.trim() ? studioDir : rootDir;
+
+  const resolvedInput = path.resolve(baseDir, options.inputPath);
+  if (!fs.existsSync(resolvedInput)) {
+    throw new Error(
+      `Maps input file not found: ${path.relative(baseDir, resolvedInput) || options.inputPath}`
+    );
+  }
+  assertFfmpegInstalled('assets maps');
+
+  const rawTypes =
+    options.types && options.types.length > 0
+      ? options.types
+      : (['depth', 'normals'] as DensePerceptionMapType[]);
+  const mapTypes: DensePerceptionMapType[] = [];
+  for (const rawType of rawTypes) {
+    const parsed = DensePerceptionMapTypeSchema.safeParse(
+      String(rawType).trim().toLowerCase()
+    );
+    if (!parsed.success) {
+      throw new Error(
+        `Invalid --types entry "${String(rawType)}". Expected one of: depth, normals, instances.`
+      );
+    }
+    if (!mapTypes.includes(parsed.data)) {
+      mapTypes.push(parsed.data);
+    }
+  }
+
+  const imageSize = parseImageSizeFlag(options.imageSize, '2K');
+
+  const mock = Boolean(options.mock);
+  const apiKey = resolveConfiguredGeminiApiKey(rootDir, options.apiKey);
+  if (!apiKey && !mock) {
+    throw new Error(
+      'GEMINI_API_KEY (Paid Tier) is required for `make-pictures assets maps`. Add GEMINI_API_KEY to .env.local or pass --mock for offline testing.'
+    );
+  }
+
+  const resolvedOutDir = path.resolve(baseDir, options.outDir);
+  fs.mkdirSync(resolvedOutDir, { recursive: true });
+  const stem = path.basename(resolvedInput, path.extname(resolvedInput));
+
+  const maps: AssetsMapsCommandResult['maps'] = {};
+  let resolvedModel = options.model || 'gemini-nano-banana-3';
+
+  for (const mapType of mapTypes) {
+    const fileName = `${stem}_${mapType}.png`;
+    const absPath = path.join(resolvedOutDir, fileName);
+    const res = await generateDensePerceptionMapNB3({
+      apiKey: mock ? undefined : apiKey,
+      inputPath: resolvedInput,
+      outPath: absPath,
+      mapType,
+      imageSize,
+      model: options.model,
+      mock,
+      fetchImpl: options.fetchImpl,
+    });
+    resolvedModel = res.model;
+    maps[mapType] = {
+      type: mapType,
+      file: fileName,
+      absPath,
+      width: res.width,
+      height: res.height,
+    };
+  }
+
+  const manifestPath = path.join(resolvedOutDir, 'maps.json');
+  fs.writeFileSync(
+    manifestPath,
+    `${JSON.stringify(
+      {
+        source: path.basename(resolvedInput),
+        model: resolvedModel,
+        mock,
+        maps: Object.fromEntries(
+          Object.entries(maps).map(([k, v]) => [
+            k,
+            { type: v.type, file: v.file, width: v.width, height: v.height },
+          ])
+        ),
+      },
+      null,
+      2
+    )}\n`,
+    'utf8'
+  );
+
+  console.log(
+    `✅ Generated ${mapTypes.length} dense perception map(s) (${mapTypes.join(', ')}) → ${path.relative(rootDir, resolvedOutDir)}`
+  );
+
+  return {
+    outDir: resolvedOutDir,
+    manifestPath,
+    model: resolvedModel,
+    maps,
+    mock,
   };
 }

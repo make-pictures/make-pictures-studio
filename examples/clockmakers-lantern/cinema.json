@@ -1,0 +1,12 @@
+{
+  "slug": "clockmakers-lantern",
+  "title": "The Clockmaker's Lantern — Cinema Studio Showreel",
+  "aspectRatio": "16:9",
+  "lang": "en",
+  "styleId": "tactile-craft",
+  "stylePrompt": "Hand-painted 2.5D animated feature film still inspired by Klaus and Hugo, rich painterly gouache brushwork with fine charcoal ink linework, tactile antique brass gears and warm aged oak grain, chiaroscuro golden lamp rim light against deep rainy indigo starlight, cinematic 35mm depth of field, strictly no text, no letters, no watermarks.",
+  "keyframeModel": "gemini-nano-banana-2.1",
+  "videoModel": "gemini-omni-1.2-flash",
+  "keyframeSize": "2K",
+  "videoResolution": "1080p"
+}

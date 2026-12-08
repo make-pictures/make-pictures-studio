@@ -36,10 +36,7 @@ export const REQUIRED_RUNTIME_PACKAGES = [
   '@remotion/cli',
   '@remotion/bundler',
   '@remotion/renderer',
-  '@remotion/google-fonts',
   '@remotion/media-utils',
-  '@remotion/zod-types',
-  'lucide-react',
   'zod',
 ] as const;
 
@@ -92,6 +89,7 @@ function defaultRunRemotionSkillsAdd(rootDir: string): boolean {
       cwd: rootDir,
       stdio: 'pipe',
       timeout: 15_000,
+      shell: process.platform === 'win32',
     });
     return res.status === 0;
   } catch {

@@ -410,6 +410,7 @@ function defaultInstallDeps(rootDir: string): boolean {
   const res = spawnSync(npmCmd, ['install'], {
     cwd: rootDir,
     stdio: 'inherit',
+    shell: process.platform === 'win32',
   });
   return res.status === 0;
 }
@@ -598,6 +599,7 @@ function defaultRunElevenLabsOnboard(
       cwd: rootDir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
+      shell: process.platform === 'win32',
     }
   );
   if (res.signal === 'SIGINT' || res.status === 130) {
@@ -725,7 +727,7 @@ export async function runOnboardCommand(
         say: isPl
           ? 'Tworzę natywny projekt Remotion 4 + make.pictures v3 w tym folderze i instaluję skille w tandemie (`remotion-dev/skills` + make.pictures).'
           : "I'll scaffold a native Remotion 4 + make.pictures v3 project in this folder and install tandem AI skills (`remotion-dev/skills` + make.pictures).",
-        run: `npx -y create-make-pictures@latest . ${langFlag} && npx make-pictures init ${langFlag} && npx -y remotion skills add && npm run onboard -- init ${langFlag}${jsonSuffix}`,
+        run: `npx -y create-make-pictures@latest . ${langFlag} && npm run onboard -- init ${langFlag}${jsonSuffix}`,
         details: {
           mode: 'empty_dir',
           remotion_skills_command: 'npx remotion skills add',
@@ -740,7 +742,7 @@ export async function runOnboardCommand(
         say: isPl
           ? 'Wykryłem istniejący projekt Remotion. Dodaję `@make-pictures/remotion` i `@make-pictures/cli` bezpośrednio w tym repozytorium (bez nadpisywania `src/Root.tsx`) oraz instaluję skille w tandemie (`npx remotion skills add`).'
           : 'I detected an existing Remotion repository. Adding `@make-pictures/remotion` and `@make-pictures/cli` in-place (preserving your `src/Root.tsx`) and syncing tandem skills (`npx remotion skills add`).',
-        run: `npm install @make-pictures/remotion@latest @make-pictures/cli@latest && npx make-pictures init ${langFlag} && npx -y remotion skills add && npx make-pictures onboard init ${langFlag}${jsonSuffix}`,
+        run: `npm install @make-pictures/remotion@latest @make-pictures/cli@latest && npx make-pictures init ${langFlag} && npx make-pictures onboard init ${langFlag}${jsonSuffix}`,
         details: {
           mode: 'existing_remotion',
           preserves_root_tsx: true,
@@ -759,7 +761,7 @@ export async function runOnboardCommand(
         say: isPl
           ? `Tworzę nowy projekt Remotion 4 + make.pictures v3 w podfolderze \`${sub}/\` i instaluję skille AI w tandemie.`
           : `I'll create a new Remotion 4 + make.pictures v3 project in \`${sub}/\` and install tandem AI skills.`,
-        run: `npx -y create-make-pictures@latest ${qSub} ${langFlag} && npx -y @make-pictures/cli@latest init ${qCwdSub} ${langFlag} && (cd ${qSub} && npx -y remotion skills add) && npx -y @make-pictures/cli@latest onboard init ${qCwdSub} ${langFlag}${jsonSuffix}`,
+        run: `npx -y create-make-pictures@latest ${qSub} ${langFlag} && npx -y @make-pictures/cli@latest onboard init ${qCwdSub} ${langFlag}${jsonSuffix}`,
         details: {
           workspace_dir: sub,
           remotion_skills_command: 'npx remotion skills add',
@@ -791,7 +793,7 @@ export async function runOnboardCommand(
         say: isPl
           ? `Dodaję Remotion + make.pictures v3 w podfolderze \`${saasDir}/\` Twojej aplikacji i instaluję skille w tandemie.`
           : `I'll add Remotion + make.pictures v3 inside \`${saasDir}/\` of your existing app and install tandem skills.`,
-        run: `npm install -D @make-pictures/remotion@latest @make-pictures/cli@latest remotion @remotion/cli @remotion/bundler @remotion/renderer @remotion/google-fonts @remotion/media-utils @remotion/zod-types lucide-react zod && npx make-pictures init ${qSaasDirFlag} ${langFlag} && npx -y remotion skills add && npx make-pictures onboard init ${qSaasDirFlag} ${langFlag}${jsonSuffix}`,
+        run: `npm install -D @make-pictures/remotion@latest @make-pictures/cli@latest remotion @remotion/cli @remotion/bundler @remotion/renderer @remotion/media-utils zod && npx make-pictures init ${qSaasDirFlag} ${langFlag} && npx make-pictures onboard init ${qSaasDirFlag} ${langFlag}${jsonSuffix}`,
         details: {
           mode: 'saas',
           dir: saasDir,
@@ -807,7 +809,7 @@ export async function runOnboardCommand(
         say: isPl
           ? `Tworzę osobny projekt Remotion 4 + make.pictures v3 w podfolderze \`${standaloneTarget}/\`.`
           : `I'll create a separate standalone Remotion 4 + make.pictures v3 project in \`${standaloneTarget}/\`.`,
-        run: `npx -y create-make-pictures@latest ${qStandaloneTarget} ${langFlag} && npx -y @make-pictures/cli@latest init ${qStandaloneCwdFlag} ${langFlag} && (cd ${qStandaloneTarget} && npx -y remotion skills add) && npx -y @make-pictures/cli@latest onboard init ${qStandaloneCwdFlag} ${langFlag}${jsonSuffix}`,
+        run: `npx -y create-make-pictures@latest ${qStandaloneTarget} ${langFlag} && npx -y @make-pictures/cli@latest onboard init ${qStandaloneCwdFlag} ${langFlag}${jsonSuffix}`,
         details: {
           mode: 'standalone',
           workspace_dir: standaloneTarget,

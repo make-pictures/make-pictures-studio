@@ -1,13 +1,13 @@
 ---
 name: kits-2d
 description: >-
-  Complete APIs, optical multi-plane staging, 2D Shot DSL camera, deterministic
-  VFX, and layout guardrails for all 2D kits under @make-pictures/remotion:
+  Complete APIs, optical multi-plane staging, 2D Shot DSL camera, and layout
+  guardrails for all 2D kits under @make-pictures/remotion:
   kits/editorial-collage, kits/vector-scene-2d, kits/motion-diagrams-2d,
-  kits/kinetic-typography, kits/data-storytelling, kits/product-frames, kits/vfx,
+  kits/kinetic-typography, kits/data-storytelling, kits/product-frames,
   plus optics, director, and 2D camera. Use whenever building 2D documentaries,
-  explainers, architecture diagrams, Retro-PC hops, SaaS screencasts, kinetic
-  typography, or data storytelling videos.
+  explainers, architecture diagrams, SaaS screencasts, kinetic typography, or
+  data storytelling videos.
 ---
 
 # 2D Visual Kits, Optical Staging & 2D Camera (`@make-pictures/remotion`)
@@ -39,13 +39,12 @@ import {
   useFocalStagger,
   useOpticalStage,
 } from '@make-pictures/remotion';
-import { CinematicLensOverlay, ParticleField } from '@make-pictures/remotion/kits/vfx';
 ```
 
 - **Clean Frame `0` & Determinism:** All stages/cards render pure uniform `palette.bgCanvas` on `frame <= 0` (`startFrame >= 1`, entrance springs at `frame - 2`). Never use `Math.random()` (use `createSeededRandom(seed)`) or cross-frame `useRef` accumulation.
 - **Calm Scene Flow (`>= 4.5 s` / `270f`) & `<= 2` Sub-Views:** Connect scenes with `<ContinuousSceneFlow crossDissolveFrames={54} />` + `<OpticalCrossDissolve />` (avoid legacy `SceneTransition` wipes — blocked by `npx make-pictures qa` unless `--allow-fast-cuts` on `9:16` poster reels). Transition between at most `2` sub-views inside a scene via `<SceneSubViewDissolve switchAtFrame={...} dissolveFrames={54} />`.
 - **2.5D Multi-Plane Optics (`<OpticalStage2D />`, `<DepthPlane z={-2..+1.5} />`, `<StageLightingRig />`):**
-  - `OpticalStage2D` solves `(x, y, zoom, rotateZ, focalZ, aperture)` with automatic `9:16` Golden Safe Box compensation and publishes camera velocity to `DirectorCameraTelemetryContext` (driving `<CinematicLensOverlay />` subtle chromatic aberration during `'whip'` pans).
+  - `OpticalStage2D` solves `(x, y, zoom, rotateZ, focalZ, aperture)` with automatic `9:16` Golden Safe Box compensation and publishes camera velocity to `DirectorCameraTelemetryContext`.
   - `DepthPlane` computes Z-parallax and Circle-of-Confusion blur, emitting **`filter: 'none'`** whenever CoC `< 0.25px` for razor-sharp `latin-ext` Google Fonts.
   - `StageLightingRig` renders `'window-gobo' | 'darkroom-halation' | 'studio-macro'` (pass `renderBaseFill={false}` inside `<StyleProvider renderBackdrop>`).
   - `getTactileSurfaceStyle(style, { elevation, tiltDeg })` projects directional two-stage contact + cast shadows from `style.optics.lightAngleDeg` (clamp `tiltDeg` to `[-1.2°, +1.2°]` in `9:16`).
@@ -79,13 +78,12 @@ Imports: `VectorSceneStage2D`, `StoryCard2D`, `HorizontalFeatureGrid2x2`, `Pinne
 
 ---
 
-## 4. Motion Diagrams 2D & Retro-PC (`@make-pictures/remotion/kits/motion-diagrams-2d`)
+## 4. Motion Diagrams 2D (`@make-pictures/remotion/kits/motion-diagrams-2d`)
 
-Imports: `MotionDiagramStage2D`, `useMotionDiagramFocus`, `RetroPcWindowStage2D`, `computeRetroPcWindowLayout`, `CameraRig`, `WorldBox`, `portTop`, `portBottom`, `portLeft`, `portRight`, `computeLiveNodePort`, `buildElasticCordPath`, `FlowCurve`, `DataFlowEdge`, `buildCubicBezierPath`, `evaluateCubicBezier`, `evaluateCubicBezierAngleDeg`, `SystemNode`, `CodePayloadToast`.
+Imports: `MotionDiagramStage2D`, `useMotionDiagramFocus`, `WorldBox`, `portTop`, `portBottom`, `portLeft`, `portRight`, `computeLiveNodePort`, `buildElasticCordPath`, `FlowCurve`, `DataFlowEdge`, `buildCubicBezierPath`, `evaluateCubicBezier`, `evaluateCubicBezierAngleDeg`, `SystemNode`, `CodePayloadToast`.
 
 - **Single-Source `NodeBox` & Border Ports:** Define every node once as `NodeBox` (`{ cx, cy, w, h }`; separate `VERTICAL_WORLD_NODES` for `9:16` with `w <= 640px` inside the Safe Box). `WorldBox` sets `boxSizing: 'border-box'` so `portTop/Bottom/Left/Right` sit exact on borders. For animated/tilting cards, use `computeLiveNodePort(...)` + `buildElasticCordPath(...)`.
-- **Visual Noise Ban & Single-Source Cubic Bézier:** Never clutter diagrams with packet clouds, radar rings, or spaghetti color legends (if decoding takes `> 2 s`, simplify to `<= 3` calm nodes or `<ComparisonSplit2D />`). `FlowCurve` and `DataFlowEdge` default to **`packetCount = 0`**; when a single pulse (`packetCount={1}`) is warranted, both `<path d={curve.d} />` and `evaluateCubicBezier(...)` share the exact same `buildCubicBezierPath` control points (`traverseFrames`: `92–120f`, never `< 60`; label clearance `>= 26–30px` with `>= 18px` font).
-- **`<RetroPcWindowStage2D />` (`--style=retro-pc`):** CRT desktop window with animated `RetroPcHopSpec[]` packet hops and `computeRetroPcWindowLayout` (`16:9` horizontal / `9:16` Safe Box cascade). **Security Rule:** Use **symbolic offline example URLs only** (e.g., `GET https://example.app` or `GET https://twoja-strona.pl`) — never private LAN/gateway/router IPs!
+- **Visual Noise Ban & Single-Source Cubic Bézier:** Never clutter diagrams with packet clouds, radar rings, or spaghetti color legends (if decoding takes `> 2 s`, simplify to `<= 3` calm nodes or `<ComparisonSplit2D />`). `FlowCurve` and `DataFlowEdge` default to **`packetCount = 0`**; when a single pulse (`packetCount={1}`) is warranted, both `<path d={curve.d} />` and `evaluateCubicBezier(...)` share the exact same `buildCubicBezierPath` control points (`traverseFrames`: `92–120f`, never `< 60`; label clearance `>= 26–30px` with `>= 18px` font). **Security Rule:** Use **symbolic offline example URLs only** (e.g., `GET https://example.app` or `GET https://twoja-strona.pl`) — never private LAN/gateway/router IPs!
 
 ---
 

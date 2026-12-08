@@ -1,13 +1,13 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
-  ClippedSurfaceChrome,
   formatFontFamilyCss,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   useStudioStyle,
   type StylePreset,
-} from "../..";
+} from '../../style';
 
 export interface CodePayloadToastProps {
   x: number;

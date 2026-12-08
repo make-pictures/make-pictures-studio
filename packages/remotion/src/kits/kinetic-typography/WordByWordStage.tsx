@@ -10,15 +10,14 @@ import {
   SPRING_PRESETS,
   formatFontFamilyCss,
   formatHeadingText,
-  getSceneVoiceover,
   getStyleSpringConfig,
   resolveStyleOptics,
   useStudioFontsReady,
   useStudioStyle,
-  type SceneVoiceoverData,
   type StyleTypographyGrammar,
-  type WordTimestamp,
-} from "../..";
+} from '../../style';
+import { type SceneVoiceoverData, type WordTimestamp } from '../../types';
+import { getSceneVoiceover } from '../../utils';
 
 export interface WordPhraseBeat {
   words: WordTimestamp[];

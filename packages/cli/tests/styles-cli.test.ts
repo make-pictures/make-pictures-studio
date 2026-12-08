@@ -178,9 +178,8 @@ test('make-pictures new defaults to vector-scene-2d + minimal-product, generates
 
       if (kitId === 'paper-diorama-3d') {
         assert.match(tsx, /DioramaStage3D/);
-        assert.match(tsx, /SunburstArchCutout3D/);
-        assert.match(tsx, /MountainRangeCutout3D/);
-        assert.match(tsx, /AtelierDeskCutout3D/);
+        assert.match(tsx, /PaperCutout3D/);
+        assert.match(tsx, /PopUpHinge3D/);
       }
       if (kitId === 'isometric-3d') {
         assert.match(tsx, /StudioHdrRig3D/);
@@ -209,14 +208,6 @@ test('make-pictures new defaults to vector-scene-2d + minimal-product, generates
         assert.match(tsx, /VectorSceneStage2D/);
         assert.match(tsx, /foregroundCallouts/);
         assert.match(tsx, /<AnnotatedCallout2D/);
-        assert.match(
-          tsx,
-          /target=\{isVertical \? \[360, 650\] : \[960, 560\]\}/
-        );
-        assert.match(
-          tsx,
-          /labelPosition=\{isVertical \? \[590, 860\] : \[1180, 790\]\}/
-        );
         assert.match(tsx, /focusShiftFrame=\{150\}/);
       }
       if (kitId === 'data-storytelling') {
@@ -292,7 +283,7 @@ test('FALLBACK_AGENTS_MD references v3 skills and --space=2d/2.5d/3d scaffolds p
     );
 
     for (const [slug, flags, expectedToken] of [
-      ['cli-retro-2d', ['--space=2d', '--style=retro-pc'], 'RetroPcWindowStage2D'],
+      ['cli-retro-2d', ['--space=2d', '--style=retro-pc'], 'MotionDiagramStage2D'],
       ['cli-cutout-25d', ['--space=2.5d'], 'DioramaStage3D'],
       ['cli-clay-3d', ['--space=3d'], 'PodcastStudioSet3D'],
     ] as const) {

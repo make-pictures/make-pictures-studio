@@ -1,15 +1,10 @@
 import React, { useMemo } from 'react';
 import { FillLayer } from '../../FillLayer';
 import { useCurrentFrame, useVideoConfig } from 'remotion';
-import {
-  DirectorCamera2D,
-  ScenicBackdropLayers,
-  formatFontFamilyCss,
-  formatHeadingText,
-  useStudioStyle,
-  type ShotSpec2D,
-  type StageNode2D,
-} from "../..";
+import { DirectorCamera2D } from '../../camera/DirectorCamera2D';
+import { type ShotSpec2D, type StageNode2D } from '../../camera/shotTypes';
+import { ScenicBackdropLayers } from '../../director';
+import { formatFontFamilyCss, formatHeadingText, useStudioStyle } from '../../style';
 import {
   EditorialMediaCard,
   type EditorialMountType,

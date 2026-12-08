@@ -180,9 +180,17 @@ export const RemotionRoot = () => (
   }
 });
 
-test('[P0 #7 + #9] @remotion/zod-types is in REQUIRED_RUNTIME_PACKAGES + onboard saas, and cli peerDependenciesMeta marks Remotion peers optional', async () => {
+test('[P0 #7 + #9] REQUIRED_RUNTIME_PACKAGES excludes unused peers, onboard saas quotes --dir, and cli peerDependenciesMeta marks Remotion peers optional', async () => {
   assert.ok(
-    (REQUIRED_RUNTIME_PACKAGES as readonly string[]).includes('@remotion/zod-types')
+    (REQUIRED_RUNTIME_PACKAGES as readonly string[]).includes('@remotion/media-utils')
+  );
+  assert.equal(
+    (REQUIRED_RUNTIME_PACKAGES as readonly string[]).includes('@remotion/google-fonts'),
+    false
+  );
+  assert.equal(
+    (REQUIRED_RUNTIME_PACKAGES as readonly string[]).includes('lucide-react'),
+    false
   );
 
   const cliPkg = JSON.parse(
@@ -197,7 +205,7 @@ test('[P0 #7 + #9] @remotion/zod-types is in REQUIRED_RUNTIME_PACKAGES + onboard
     assert.equal(cliPkg.peerDependenciesMeta?.[peer]?.optional, true);
   }
 
-  // Onboard --mode=saas includes @remotion/zod-types and safely quotes spaces in --dir
+  // Onboard --mode=saas installs core Remotion runtime and safely quotes spaces in --dir
   const appDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-onboard-saas-quote-'));
   try {
     fs.writeFileSync(
@@ -217,7 +225,7 @@ test('[P0 #7 + #9] @remotion/zod-types is in REQUIRED_RUNTIME_PACKAGES + onboard
       },
     });
     const payload = JSON.parse(out.trim()) as { run?: string };
-    assert.match(payload.run ?? '', /@remotion\/zod-types/);
+    assert.match(payload.run ?? '', /@remotion\/media-utils/);
     assert.match(payload.run ?? '', /'--dir=my videos'/);
   } finally {
     fs.rmSync(appDir, { recursive: true, force: true });

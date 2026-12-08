@@ -1,19 +1,43 @@
 import { z } from 'zod';
-import {
-  BUILT_IN_STYLES,
-  isBuiltInStyleId,
-  type StylePreset,
-} from '@make-pictures/remotion/style/presets';
+import type { StylePreset } from '@make-pictures/remotion/style/presets';
 import {
   buildStyledImagePrompt,
   NO_RASTER_TEXT_GUARD_CLAUSE,
 } from '../commands/generate-image';
-import { loadWorkspaceCustomStyles } from '../commands/styles';
+import { resolveWorkspaceStylePreset } from '../commands/styles';
 
-export const MAX_NB21_REFS = 14;
+export const DEFAULT_GEMINI_IMAGE_MODEL = 'gemini-nano-banana-3';
+export const MAX_IMAGE_REFS = 14;
+export const MAX_NB21_REFS = MAX_IMAGE_REFS;
 export const MAX_OMNI_IMAGES = 6;
 export const DEPRECATED_OMNI_TAG_RE =
   /<(?:FIRST_FRAME|LAST_FRAME|IMAGE_REF_\d+|VIDEO_REF_\d+)>/;
+
+export const IMAGE_ASPECT_RATIOS = [
+  '1:1',
+  '1:4',
+  '1:8',
+  '2:3',
+  '3:2',
+  '3:4',
+  '4:1',
+  '4:3',
+  '4:5',
+  '5:4',
+  '8:1',
+  '9:16',
+  '16:9',
+  '21:9',
+] as const;
+
+export const ImageAspectRatioSchema = z.enum(IMAGE_ASPECT_RATIOS);
+export type ImageAspectRatio = z.infer<typeof ImageAspectRatioSchema>;
+
+export const ImageBackgroundSchema = z.enum(['auto', 'opaque', 'transparent']);
+export type ImageBackground = z.infer<typeof ImageBackgroundSchema>;
+
+export const ImageThinkingLevelSchema = z.enum(['minimal', 'medium', 'high']);
+export type ImageThinkingLevel = z.infer<typeof ImageThinkingLevelSchema>;
 
 export const AspectRatioSchema = z.enum(['16:9', '9:16']);
 export type AspectRatio = z.infer<typeof AspectRatioSchema>;
@@ -21,8 +45,20 @@ export type AspectRatio = z.infer<typeof AspectRatioSchema>;
 export const CinemaLangSchema = z.enum(['pl', 'en']);
 export type CinemaLang = z.infer<typeof CinemaLangSchema>;
 
-export const KeyframeSizeSchema = z.enum(['1K', '2K', '4K']);
+export const KeyframeSizeSchema = z.enum(['1K', '2K', '4K', '8K']);
 export type KeyframeSize = z.infer<typeof KeyframeSizeSchema>;
+
+export const DensePerceptionMapTypeSchema = z.enum([
+  'depth',
+  'normals',
+  'instances',
+]);
+export type DensePerceptionMapType = z.infer<
+  typeof DensePerceptionMapTypeSchema
+>;
+
+export const UpscaleTargetSizeSchema = z.enum(['2K', '4K', '8K']);
+export type UpscaleTargetSize = z.infer<typeof UpscaleTargetSizeSchema>;
 
 export const VideoResolutionSchema = z.enum(['360p', '720p', '1080p', '4k']);
 export type VideoResolution = z.infer<typeof VideoResolutionSchema>;
@@ -34,7 +70,7 @@ export const CinemaProjectConfigSchema = z.object({
   lang: CinemaLangSchema.default('en'),
   styleId: z.string().min(1).optional(),
   stylePrompt: z.string().optional(),
-  keyframeModel: z.string().min(1).default('gemini-nano-banana-2.1'),
+  keyframeModel: z.string().min(1).default(DEFAULT_GEMINI_IMAGE_MODEL),
   videoModel: z.string().min(1).default('gemini-omni-1.2-flash'),
   keyframeSize: KeyframeSizeSchema.default('2K'),
   videoResolution: VideoResolutionSchema.default('1080p'),
@@ -51,6 +87,7 @@ export const CastCharacterSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   prompt: z.string().min(1),
+  transparent: z.boolean().optional(),
   baseRefs: z.array(z.string().min(1)).max(MAX_NB21_REFS).optional(),
   views: z.record(z.string().min(1), CastCharacterViewSchema).optional(),
 });
@@ -59,20 +96,54 @@ export type CastCharacter = z.infer<typeof CastCharacterSchema>;
 export const CastBibleSchema = z.object({
   styleId: z.string().min(1).optional(),
   stylePrompt: z.string().optional(),
+  transparent: z.boolean().optional(),
   characters: z.array(CastCharacterSchema),
 });
 export type CastBible = z.infer<typeof CastBibleSchema>;
 
-export const SetCameraAngleSchema = z.object({
+export const NormalizedCropBoxSchema = z
+  .object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    w: z.number().gt(0).max(1),
+    h: z.number().gt(0).max(1),
+  })
+  .refine(
+    (box) => box.x + box.w <= 1.001 && box.y + box.h <= 1.001,
+    'Crop box (x + w, y + h) must stay within normalized [0, 1] bounds.'
+  );
+export type NormalizedCropBox = z.infer<typeof NormalizedCropBoxSchema>;
+
+export const SetAiCameraAngleSchema = z.object({
   prompt: z.string().min(1),
   refs: z.array(z.string().min(1)).max(MAX_NB21_REFS).optional(),
 });
+export type SetAiCameraAngle = z.infer<typeof SetAiCameraAngleSchema>;
+
+export const SetCropCameraAngleSchema = z.object({
+  cropFrom: z.string().min(1),
+  crop: NormalizedCropBoxSchema,
+  upscale: UpscaleTargetSizeSchema.optional(),
+});
+export type SetCropCameraAngle = z.infer<typeof SetCropCameraAngleSchema>;
+
+export const SetCameraAngleSchema = z.union([
+  SetAiCameraAngleSchema,
+  SetCropCameraAngleSchema,
+]);
 export type SetCameraAngle = z.infer<typeof SetCameraAngleSchema>;
+
+export function isCropCameraAngle(
+  angle: SetCameraAngle
+): angle is SetCropCameraAngle {
+  return 'cropFrom' in angle && 'crop' in angle;
+}
 
 export const SetBibleSchema = z.object({
   locationId: z.string().min(1),
   styleId: z.string().min(1).optional(),
   stylePrompt: z.string().optional(),
+  masterSize: KeyframeSizeSchema.optional(),
   topologyPrompt: z.string().min(1),
   baseRefs: z.array(z.string().min(1)).max(MAX_NB21_REFS).default([]),
   stateRules: z
@@ -95,10 +166,31 @@ export const AudioCueRefSchema = z
   );
 export type AudioCueRef = z.infer<typeof AudioCueRefSchema>;
 
+export const StabilizeCameraModeSchema = z.enum(['auto', 'static', 'moving']);
+export type StabilizeCameraMode = z.infer<typeof StabilizeCameraModeSchema>;
+
+export const StabilizeMcDeboilSchema = z.enum(['on', 'off']);
+export type StabilizeMcDeboil = z.infer<typeof StabilizeMcDeboilSchema>;
+
+export const StabilizeRoiSchema = z.tuple([
+  z.number().int().min(0),
+  z.number().int().min(0),
+  z.number().int().positive(),
+  z.number().int().positive(),
+]);
+export type StabilizeRoi = z.infer<typeof StabilizeRoiSchema>;
+
 export const StabilizeConfigSchema = z.object({
   enabled: z.boolean().default(true),
   mode: z.enum(['auto', 'opencv', 'ffmpeg']).default('auto'),
+  cameraMode: StabilizeCameraModeSchema.optional(),
+  bgFreeze: z.number().min(0).max(1).default(1.0),
+  mcDeboil: StabilizeMcDeboilSchema.default('on'),
   deboil: z.enum(['off', 'mild', 'medium']).default('mild'),
+  lockRois: z.array(StabilizeRoiSchema).optional(),
+  lockRoiSource: z.string().min(1).optional(),
+  sharedBg: z.string().min(1).optional(),
+  autoCleanBg: z.boolean().optional(),
 });
 export type StabilizeConfig = z.infer<typeof StabilizeConfigSchema>;
 
@@ -128,6 +220,7 @@ export const SceneMusicSchema = z
     clipId: z.string().min(1).optional(),
     baseVolume: z.number().min(0).default(0.22),
     duckedVolume: z.number().min(0).default(0.08),
+    loop: z.boolean().default(true),
     fadeInSec: z.number().min(0).default(0),
     fadeOutSec: z.number().min(0).default(0),
   })
@@ -144,9 +237,13 @@ export const CinemaShotSchema = z
     mode: z.enum(['single_frame', 'first_last']),
     durationSec: z.number().min(3).max(15),
     cameraAngle: z.string().min(1),
+    skipSetTopology: z.boolean().optional(),
+    startFromKeyframe: z.string().min(1).optional(),
+    startMask: z.string().min(1).optional(),
+    endMask: z.string().min(1).optional(),
     locationState: z.record(z.string(), z.string()).optional(),
     endLocationState: z.record(z.string(), z.string()).optional(),
-    startPrompt: z.string().min(1),
+    startPrompt: z.string().min(1).optional(),
     endPrompt: z.string().min(1).optional(),
     motionPrompt: z.string().min(1),
     extraRefs: z.array(z.string().min(1)).max(MAX_NB21_REFS).optional(),
@@ -159,6 +256,39 @@ export const CinemaShotSchema = z
     audioA2: ShotAudioA2Schema.optional(),
   })
   .superRefine((shot, ctx) => {
+    if (!shot.startFromKeyframe && !shot.startPrompt?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['startPrompt'],
+        message:
+          'startPrompt is required unless startFromKeyframe is specified.',
+      });
+    }
+    if (shot.startMask) {
+      if (!shot.startFromKeyframe) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['startMask'],
+          message:
+            'startMask requires startFromKeyframe to provide the base image for hard-mask editing.',
+        });
+      }
+      if (!shot.startPrompt?.trim()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['startPrompt'],
+          message:
+            'startPrompt is required when startMask is specified.',
+        });
+      }
+    }
+    if (shot.endMask && shot.mode !== 'first_last') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endMask'],
+        message: 'endMask is only supported when mode is "first_last".',
+      });
+    }
     if (shot.mode === 'first_last') {
       if (!shot.endPrompt?.trim()) {
         ctx.addIssue({
@@ -205,18 +335,7 @@ function resolveStylePreset(
 ): StylePreset | undefined {
   const trimmed = styleId?.trim();
   if (!trimmed) return undefined;
-
-  const { styles: customStyles } = loadWorkspaceCustomStyles(studioDir);
-  const customHit = customStyles.find((s) => s.id === trimmed);
-  if (customHit) return customHit;
-
-  if (isBuiltInStyleId(trimmed)) {
-    return BUILT_IN_STYLES[trimmed];
-  }
-
-  throw new Error(
-    `Unknown style "${trimmed}". Run \`npx make-pictures styles\` to list available built-in and custom styles.`
-  );
+  return resolveWorkspaceStylePreset(studioDir, trimmed, 'style');
 }
 
 /**

@@ -11,7 +11,7 @@ import {
 import {
   buildElasticCordPath as kitsBuildElasticCordPath,
   computeLiveNodePort as kitsComputeLiveNodePort,
-} from '../../remotion/src/kits/index';
+} from '../../remotion/src/kits/motion-diagrams-2d/index';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../../..');
@@ -169,13 +169,12 @@ test('buildElasticCordPath locks endpoints 1:1, tautens under stretch, and bows 
   assert.ok(vertCord.d.startsWith('M 400.00 200.00 C '));
 });
 
-test('DirectorCamera2D, SystemNode, DataFlowEdge, CodePayloadToast, and RetroPcWindowStage2D avoid persistent translate3d/willChange on settled transforms', () => {
+test('DirectorCamera2D, SystemNode, DataFlowEdge, and CodePayloadToast avoid persistent translate3d/willChange on settled transforms', () => {
   const checkedFiles = [
     'packages/remotion/src/camera/DirectorCamera2D.tsx',
     'packages/remotion/src/kits/motion-diagrams-2d/SystemNode.tsx',
     'packages/remotion/src/kits/motion-diagrams-2d/DataFlowEdge.tsx',
     'packages/remotion/src/kits/motion-diagrams-2d/CodePayloadToast.tsx',
-    'packages/remotion/src/kits/motion-diagrams-2d/RetroPcWindowStage2D.tsx',
   ];
 
   for (const rel of checkedFiles) {

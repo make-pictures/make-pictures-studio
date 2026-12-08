@@ -4,9 +4,9 @@ import {
   resolveStyleMaterial3D,
   useStudioStyle,
   type StyleStudioHdrPreset,
-} from "../..";
+} from '../../style';
 import { SyncStudioIbl3D } from '../tactile-3d/SyncStudioIbl3D';
-import { ContactShadowDisc3D } from '../vfx/StagePostProcessing3D';
+import { ContactShadowDisc3D } from '../tactile-3d/StagePostProcessing3D';
 
 export interface StudioLightformerPanelSpec {
   id: string;

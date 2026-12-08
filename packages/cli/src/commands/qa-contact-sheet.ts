@@ -12,6 +12,7 @@ import {
   auditCompositionDirection,
   readBalancedBraceEnd,
   verifyCleanFrameZeroImage,
+  type AuditSceneSegment,
   type AuditVoiceoverEntry,
   type DirectorAuditViolation,
 } from '../director/audit-direction';
@@ -38,6 +39,7 @@ export interface QaContactSheetOptions {
   grid?: string; // e.g. 'auto' (default) or '4x3'
   outPath?: string;
   durationOverride?: number;
+  sceneTimeline?: ReadonlyArray<AuditSceneSegment>;
   inputProps?: Record<string, unknown>;
   glAngle?: boolean;
   allowFastCuts?: boolean;
@@ -63,7 +65,7 @@ export interface QaTimelineSegmentHint {
   fromFrame: number;
   durationInFrames: number;
   label?: string;
-  subViews?: QaTimelineSubViewHint[];
+  subViews?: ReadonlyArray<QaTimelineSubViewHint>;
 }
 
 export interface QaSamplePoint {
@@ -744,6 +746,7 @@ export function discoverNeighborAudioManifest(
 interface DerivedAudioTimeline {
   fps?: number;
   sceneTimeline?: Array<QaTimelineSegmentHint & { sceneId: string }>;
+  derivedTotalFrames?: number;
   voiceoverManifest?: Record<string, AuditVoiceoverEntry | undefined>;
 }
 
@@ -769,7 +772,7 @@ export function readVoiceoverManifestLiteral(
   }
 }
 
-function deriveTimelineFromAudioManifest(
+export function deriveTimelineFromAudioManifest(
   audioPath: string | null,
   fallbackFps: number
 ): DerivedAudioTimeline {
@@ -841,10 +844,54 @@ function deriveTimelineFromAudioManifest(
       return seg;
     });
 
-    return { fps, sceneTimeline, voiceoverManifest };
+    return {
+      fps,
+      sceneTimeline,
+      derivedTotalFrames: sceneStart,
+      voiceoverManifest,
+    };
   } catch {
     return { voiceoverManifest };
   }
+}
+
+/**
+ * Fits a synthetic `audio.json` timeline hint to the real Remotion `totalFrames`
+ * for contact-sheet sampling (`selectQaSampleFrames`):
+ * - If all segments already lie within `totalFrames`, returns them unchanged.
+ * - If `totalFrames` is much shorter than `derivedTotalFrames` (< 65%, e.g. a
+ *   pilot/short composition sharing a full-film `audio.json`), returns `undefined`
+ *   so contact-sheet sampling falls back to clean uniform distribution without
+ *   mismatched scene tags.
+ * - Otherwise (e.g. `<ContinuousSceneFlow>` cross-dissolve overlaps), scales
+ *   estimated boundaries proportionally into `[0, totalFrames]`.
+ */
+export function fitDerivedTimelineToDuration(
+  derived: DerivedAudioTimeline,
+  totalFrames: number
+): Array<QaTimelineSegmentHint & { sceneId: string }> | undefined {
+  const segs = derived.sceneTimeline;
+  if (!segs || segs.length === 0 || totalFrames <= 0) {
+    return undefined;
+  }
+  const estimatedTotal =
+    derived.derivedTotalFrames ??
+    Math.max(...segs.map((s) => s.fromFrame + s.durationInFrames));
+  if (estimatedTotal <= 0) {
+    return undefined;
+  }
+  if (estimatedTotal <= totalFrames) {
+    return segs;
+  }
+  const ratio = totalFrames / estimatedTotal;
+  if (ratio < 0.65) {
+    return undefined;
+  }
+  return segs.map((s) => ({
+    ...s,
+    fromFrame: Math.max(0, Math.min(totalFrames - 1, Math.round(s.fromFrame * ratio))),
+    durationInFrames: Math.max(1, Math.round(s.durationInFrames * ratio)),
+  }));
 }
 
 function logAllowedFastCutWarnings(
@@ -959,7 +1006,10 @@ export async function runQaContactSheetCommand(
     }
   }
 
-  // Fast-fail static AST/JSX Director QA Gate BEFORE bundling or launching Chromium
+  // Fast-fail static AST/JSX Director QA Gate BEFORE bundling or launching Chromium.
+  // Only pass explicit `options.sceneTimeline` here (never the synthetic `audio.json` estimate,
+  // which has no knowledge of `<ContinuousSceneFlow>` overlaps, real composition duration,
+  // or pilot/short variants sharing a full-film `audio.json`).
   const preAudit = auditCompositionDirection({
     studioDir,
     rootDir,
@@ -969,7 +1019,7 @@ export async function runQaContactSheetCommand(
     audioManifestPath: resolvedAudioPath ?? undefined,
     durationInFrames: options.durationOverride,
     fps: derivedAudio.fps ?? config.fps,
-    sceneTimeline: derivedAudio.sceneTimeline,
+    sceneTimeline: options.sceneTimeline,
     voiceoverManifest: derivedAudio.voiceoverManifest,
     inputProps: options.inputProps,
     allowFastCuts: options.allowFastCuts,
@@ -1050,10 +1100,11 @@ export async function runQaContactSheetCommand(
     const isVertical = height > width;
 
     // Re-run duration-aware Director QA Gate with exact Remotion selectComposition() metadata
+    // when an explicit `sceneTimeline` was provided and duration was not already overridden.
     if (
       options.durationOverride === undefined &&
-      derivedAudio.sceneTimeline &&
-      derivedAudio.sceneTimeline.length > 0
+      options.sceneTimeline &&
+      options.sceneTimeline.length > 0
     ) {
       const fullAudit = auditCompositionDirection({
         studioDir,
@@ -1064,7 +1115,7 @@ export async function runQaContactSheetCommand(
         audioManifestPath: resolvedAudioPath ?? undefined,
         durationInFrames: totalFrames,
         fps,
-        sceneTimeline: derivedAudio.sceneTimeline,
+        sceneTimeline: options.sceneTimeline,
         voiceoverManifest: derivedAudio.voiceoverManifest,
         inputProps: options.inputProps,
         allowFastCuts: options.allowFastCuts,
@@ -1074,9 +1125,14 @@ export async function runQaContactSheetCommand(
       }
     }
 
+    const samplingTimeline =
+      options.sceneTimeline && options.sceneTimeline.length > 0
+        ? options.sceneTimeline
+        : fitDerivedTimelineToDuration(derivedAudio, totalFrames);
+
     const mandatoryPoints = collectMandatoryQaSamplePoints(
       totalFrames,
-      derivedAudio.sceneTimeline
+      samplingTimeline
     );
     const { cols, rows } = resolveQaGridDimensions(
       options.grid,
@@ -1087,7 +1143,7 @@ export async function runQaContactSheetCommand(
     const frames = selectQaSampleFrames(
       totalFrames,
       isAutoGrid ? undefined : tileCount,
-      derivedAudio.sceneTimeline
+      samplingTimeline
     );
 
     const tagByFrame = new Map<number, string>();
@@ -1096,8 +1152,8 @@ export async function runQaContactSheetCommand(
         tagByFrame.set(mp.frame, mp.tag);
       }
     }
-    if (derivedAudio.sceneTimeline && derivedAudio.sceneTimeline.length > 0) {
-      const sortedSegs = [...derivedAudio.sceneTimeline].sort(
+    if (samplingTimeline && samplingTimeline.length > 0) {
+      const sortedSegs = [...samplingTimeline].sort(
         (a, b) => a.fromFrame - b.fromFrame
       );
       for (const f of frames) {

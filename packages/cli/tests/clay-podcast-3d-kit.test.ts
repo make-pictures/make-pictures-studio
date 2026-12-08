@@ -14,7 +14,6 @@ import {
   type StyleStudioHdrPreset,
 } from '../../remotion/src/index';
 import { evaluateDirectorCamera3D } from '../../remotion/src/camera';
-import * as kitsRoot from '../../remotion/src/kits/index';
 import {
   ClayCharacter3D,
   PodcastStudioSet3D,
@@ -36,14 +35,6 @@ test('exports StudioHdrRig3D, ClayCharacter3D, PodcastStudioSet3D, and pure help
   assert.equal(typeof resolvePhysicalFinishProps, 'function');
   assert.equal(typeof resolveStudioHdrRigSpec, 'function');
   assert.equal(typeof computePodcastStudioLayout, 'function');
-
-  assert.equal(kitsRoot.StudioHdrRig3D, StudioHdrRig3D);
-  assert.equal(kitsRoot.ClayCharacter3D, ClayCharacter3D);
-  assert.equal(kitsRoot.PodcastStudioSet3D, PodcastStudioSet3D);
-  assert.equal(kitsRoot.computeClayBlinkProgress, computeClayBlinkProgress);
-  assert.equal(kitsRoot.resolvePhysicalFinishProps, resolvePhysicalFinishProps);
-  assert.equal(kitsRoot.resolveStudioHdrRigSpec, resolveStudioHdrRigSpec);
-  assert.equal(kitsRoot.computePodcastStudioLayout, computePodcastStudioLayout);
 });
 
 test('computeClayBlinkProgress is deterministic, returns 0 on frame <= 0, and blinks every ~3.2s with seeded phase offset', () => {

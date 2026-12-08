@@ -1,16 +1,8 @@
-import React, { useMemo } from 'react';
-import { FillLayer } from '../../FillLayer';
-import { useCurrentFrame, useVideoConfig } from 'remotion';
-import {
-  DepthPlane,
-  OpticalStage2D,
-  ScenicBackdropLayers,
-  StageLightingRig,
-  formatFontFamilyCss,
-  useStudioStyle,
-  type OpticalShot2D,
-  type StageNode2D,
-} from "../..";
+import React from 'react';
+import { OpticalPaperStageBase } from '../../director/OpticalPaperStageBase';
+import type { StageNode2D } from '../../camera/shotTypes';
+import type { OpticalShot2D } from '../../optics';
+import { formatFontFamilyCss } from '../../style';
 
 export interface VectorSceneStage2DProps {
   shots?: ReadonlyArray<OpticalShot2D>;
@@ -29,14 +21,19 @@ export interface VectorSceneStage2DProps {
   children?: React.ReactNode;
 }
 
+const PLATE_DEFAULT_SHOT_SPEC = {
+  rackY: 6,
+  heroX: -5,
+  heroZoom: 1.024,
+  dollyRatio: 0.56,
+  dollyX: 7,
+  dollyY: -4,
+  dollyZoom: 1.042,
+  labelPrefix: 'Plate',
+} as const;
+
 /**
  * Multi-plane 2.5D Graphic Plate & Architectural Stage for `vector-scene-2d`.
- * Layers:
- * - `<StageLightingRig />` + `<ScenicBackdropLayers />` (3 Artistic Worlds)
- * - `z = -0.60`: Subtle modular construction axes & optional `plateCode`
- * - `z =  0.00`: Primary crisp graphic plate (`children`)
- * - `z = +0.42`: Optional `foregroundCallouts` parallax plane
- * - `z = +0.72`: Quiet corner bracket strictly outside `9:16` Golden Safe Box
  */
 export const VectorSceneStage2D: React.FC<VectorSceneStage2DProps> = ({
   shots,
@@ -49,86 +46,33 @@ export const VectorSceneStage2D: React.FC<VectorSceneStage2DProps> = ({
   seed = 2028,
   children,
 }) => {
-  const frame = useCurrentFrame();
-  const { width, height, durationInFrames } = useVideoConfig();
-  const style = useStudioStyle();
-  const isVertical = height > width;
-
-  const defaultShots = useMemo<ReadonlyArray<OpticalShot2D>>(() => {
-    const cx = width / 2;
-    const cy = height / 2;
-    return [
-      {
-        fromFrame: 0,
-        x: cx,
-        y: cy + 6,
-        zoom: 1.0,
-        focalZ: 0,
-        transition: 'cut',
-        label: 'Plate Rack In',
-      },
-      {
-        fromFrame: 6,
-        x: cx - 5,
-        y: cy,
-        zoom: 1.024,
-        focalZ: 0,
-        transition: 'glide',
-        label: 'Plate Hero Focus',
-      },
-      {
-        fromFrame: Math.max(24, Math.round(durationInFrames * 0.56)),
-        x: cx + 7,
-        y: cy - 4,
-        zoom: 1.042,
-        focalZ: 0,
-        transition: 'glide',
-        label: 'Plate Micro Dolly',
-      },
-    ];
-  }, [width, height, durationInFrames]);
-
-  // Clean Frame 0 invariant
-  if (frame <= 0) {
-    return renderBaseFill ? (
-      <FillLayer
-        style={{ backgroundColor: style.palette.bgCanvas, pointerEvents: 'none' }}
-      />
-    ) : null;
-  }
-
   const cleanPlateCode = plateCode?.trim() ? plateCode.trim() : undefined;
-  const monoFont = formatFontFamilyCss(style.typography.monoFont, 'mono');
-  const guideColor = style.surface.isDark
-    ? 'rgba(248, 250, 252, 0.16)'
-    : `${style.palette.inkBorder}80`;
-
-  const insetLeft = isVertical ? 40 : 72;
-  const insetRight = isVertical ? 164 : 72;
-  const insetTop = isVertical ? 204 : 56;
-  const insetBottom = isVertical ? 510 : 56;
 
   return (
-    <FillLayer style={{ overflow: 'hidden', pointerEvents: 'none' }}>
-      <StageLightingRig
-        style={style}
-        seed={`vector-plate:${seed}`}
-        renderBaseFill={renderBaseFill}
-      />
+    <OpticalPaperStageBase
+      shots={shots}
+      nodes={nodes}
+      showScenicBackdrop={showScenicBackdrop}
+      foregroundCallouts={foregroundCallouts}
+      foregroundAccents={foregroundAccents}
+      renderBaseFill={renderBaseFill}
+      seed={seed}
+      seedNamespace="vector-plate"
+      backgroundZ={-0.6}
+      foregroundZ={0.72}
+      defaultShotSpec={PLATE_DEFAULT_SHOT_SPEC}
+      renderBackground={({ style, isVertical }) => {
+        const monoFont = formatFontFamilyCss(style.typography.monoFont, 'mono');
+        const guideColor = style.surface.isDark
+          ? 'rgba(248, 250, 252, 0.16)'
+          : `${style.palette.inkBorder}80`;
+        const insetLeft = isVertical ? 40 : 72;
+        const insetRight = isVertical ? 164 : 72;
+        const insetTop = isVertical ? 204 : 56;
+        const insetBottom = isVertical ? 510 : 56;
 
-      {showScenicBackdrop ? (
-        <ScenicBackdropLayers style={style} seed={`vector-plate:${seed}`} />
-      ) : null}
-
-      <OpticalStage2D
-        nodes={nodes}
-        shots={shots && shots.length > 0 ? shots : defaultShots}
-        seed={seed}
-        startFrame={1}
-      >
-        {/* Plane z = -0.60: Subtle Modular Construction Axes */}
-        <DepthPlane z={-0.6} disableFocusBlur>
-          <FillLayer style={{ pointerEvents: 'none' }}>
+        return (
+          <>
             <div
               style={{
                 position: 'absolute',
@@ -184,35 +128,25 @@ export const VectorSceneStage2D: React.FC<VectorSceneStage2DProps> = ({
                 <span>{cleanPlateCode}</span>
               </div>
             ) : null}
-          </FillLayer>
-        </DepthPlane>
-
-        {/* Plane z = 0.0: Primary Crisp Graphic Plate */}
-        <DepthPlane z={0}>{children}</DepthPlane>
-
-        {/* Plane z = +0.42: Optional Elevated Callouts Plane */}
-        {foregroundCallouts ? (
-          <DepthPlane z={0.42}>{foregroundCallouts}</DepthPlane>
-        ) : null}
-
-        {/* Plane z = +0.72: Quiet Corner Registration Bracket (Strictly Outside 9:16 Safe Box) */}
-        {foregroundAccents ? (
-          <DepthPlane z={0.72} disableFocusBlur>
-            <div
-              style={{
-                position: 'absolute',
-                left: isVertical ? 44 : 76,
-                bottom: isVertical ? 126 : 24,
-                width: 18,
-                height: 12,
-                borderLeft: `1.5px solid ${style.palette.accentPrimary}`,
-                borderBottom: `1.5px solid ${style.palette.accentPrimary}`,
-                opacity: 0.36,
-              }}
-            />
-          </DepthPlane>
-        ) : null}
-      </OpticalStage2D>
-    </FillLayer>
+          </>
+        );
+      }}
+      renderForegroundAccent={({ style, isVertical }) => (
+        <div
+          style={{
+            position: 'absolute',
+            left: isVertical ? 44 : 76,
+            bottom: isVertical ? 126 : 24,
+            width: 18,
+            height: 12,
+            borderLeft: `1.5px solid ${style.palette.accentPrimary}`,
+            borderBottom: `1.5px solid ${style.palette.accentPrimary}`,
+            opacity: 0.36,
+          }}
+        />
+      )}
+    >
+      {children}
+    </OpticalPaperStageBase>
   );
 };

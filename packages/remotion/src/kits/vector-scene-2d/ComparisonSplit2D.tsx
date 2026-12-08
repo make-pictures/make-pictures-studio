@@ -6,16 +6,16 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
+import { getTactileSurfaceStyle } from '../../optics';
 import {
-  ClippedSurfaceChrome,
-  createSeededRandom,
   formatFontFamilyCss,
   formatHeadingText,
   getStyleSpringConfig,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioStyle,
-} from "../..";
+} from '../../style';
+import { createSeededRandom } from '../../utils';
 
 export interface ComparisonSideSpec {
   tag: string;

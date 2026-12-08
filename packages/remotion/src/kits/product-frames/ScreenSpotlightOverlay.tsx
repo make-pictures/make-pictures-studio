@@ -6,7 +6,7 @@ import {
   getStyleSpringConfig,
   useStudioFontsReady,
   useStudioStyle,
-} from "../..";
+} from '../../style';
 
 export interface ScreenSpotlightOverlayProps {
   /** Highlight left edge (percent `0..100` of parent by default, or px with `unit="px"`) */

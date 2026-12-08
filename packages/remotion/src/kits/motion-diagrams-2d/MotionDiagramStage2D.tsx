@@ -1,18 +1,16 @@
 import React, { createContext, useContext, useMemo } from 'react';
 import { FillLayer } from '../../FillLayer';
 import { spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { DirectorCamera2D, type DirectorCamera2DProps } from '../../camera/DirectorCamera2D';
+import { type ShotSpec2D } from '../../camera/shotTypes';
+import { ScenicBackdropLayers } from '../../director';
+import { StageLightingRig, computeCircleOfConfusionPx } from '../../optics';
 import {
-  DirectorCamera2D,
-  ScenicBackdropLayers,
-  StageLightingRig,
-  computeCircleOfConfusionPx,
   formatFontFamilyCss,
   getStyleSpringConfig,
   resolveStyleOptics,
   useStudioStyle,
-  type DirectorCamera2DProps,
-  type ShotSpec2D,
-} from "../..";
+} from '../../style';
 
 export type MotionDiagramFocusState = 'auto' | 'sharp' | 'recessed';
 

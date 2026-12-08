@@ -1,16 +1,19 @@
-import React, { useContext } from 'react';
-import { Internals, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import React from 'react';
+import { spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { ClippedSurfaceChrome } from '../../director';
 import {
-  ClippedSurfaceChrome,
-  SPRING_PRESETS,
   computeCircleOfConfusionPx,
+  getTactileSurfaceStyle,
+  type TactileElevation,
+} from '../../optics';
+import {
+  SPRING_PRESETS,
   formatFontFamilyCss,
   getCardChromeStyle,
-  getTactileSurfaceStyle,
   resolveStyleOptics,
   useStudioStyle,
-  type TactileElevation,
-} from "../..";
+} from '../../style';
+import { useOptionalRemotionFrame } from '../../utils/optionalRemotionFrame';
 import {
   useMotionDiagramFocus,
   type MotionDiagramFocusState,
@@ -19,21 +22,6 @@ import {
   buildCubicBezierPath,
   evaluateCubicBezierAngleDeg,
 } from './bezierGeometry';
-
-function useOptionalRemotionFrame(): number {
-  const canUseRemotion = useContext(Internals.CanUseRemotionHooks);
-  const seqCtx = useContext(Internals.SequenceContext);
-  let timelinePos: number;
-  try {
-    timelinePos = Internals.Timeline.useTimelinePosition();
-  } catch {
-    return 1;
-  }
-  if (!canUseRemotion) {
-    return 1;
-  }
-  return timelinePos - (seqCtx ? seqCtx.cumulatedFrom + seqCtx.relativeFrom : 0);
-}
 
 export interface NodeBox {
   cx: number;

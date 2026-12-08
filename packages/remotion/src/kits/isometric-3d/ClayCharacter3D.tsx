@@ -8,11 +8,11 @@ import {
   useVideoConfig,
 } from 'remotion';
 import {
-  createSeededRandom,
   resolveStyleMaterial3D,
   useStudioStyle,
   type StyleMaterial3DFinish,
-} from "../..";
+} from '../../style';
+import { createSeededRandom } from '../../utils';
 
 export type ClayCharacterAccessory =
   | 'headphones'

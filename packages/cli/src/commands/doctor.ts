@@ -9,6 +9,7 @@ import {
 } from '@make-pictures/remotion/audio/voices';
 import { auditStudioAudioLifetimes } from '../audio/audit-audio-tags';
 import { hasUvBinary } from '../cinema/stabilizer';
+import { isMissingGeminiApiKey } from '../utils/gemini-env';
 import { discoverAudioManifests } from './audio';
 import {
   findInstalledPackageJson,
@@ -283,36 +284,32 @@ export async function runDoctorCommand(
     });
   }
 
-  // 7. Cinema Studio diagnostics (Gemini API Key & uv OpenCV v3 stabilizer)
-  const geminiApiKey = process.env.GEMINI_API_KEY?.trim() ?? '';
-  const isGeminiPlaceholder =
-    !geminiApiKey ||
-    geminiApiKey === 'your_gemini_api_key_here' ||
-    geminiApiKey === 'twoj_klucz_api_gemini';
+  // 7. Cinema Studio diagnostics (Gemini API Key & uv OpenCV v4 stabilizer)
+  const isGeminiPlaceholder = isMissingGeminiApiKey(process.env.GEMINI_API_KEY);
   if (!isGeminiPlaceholder) {
     results.push({
       name: 'Gemini API Key (Cinema Studio)',
       status: 'ok',
-      detail: 'Configured in environment/.env.local (NB2.1/Omni & AI images enabled)',
+      detail: 'Configured in environment/.env.local (Nano Banana 3 / Omni & AI images enabled)',
     });
   } else {
     results.push({
       name: 'Gemini API Key (Cinema Studio)',
       status: 'warn',
       detail:
-        'Optional — needed for Cinema Studio NB2.1/Omni & AI images; --mock and --dry-run work without it',
+        'Optional — needed for Nano Banana 3 (Paid Tier) / Omni & AI images; --mock and --dry-run work without it',
     });
   }
 
   if (hasUvBinary()) {
     results.push({
-      name: 'uv Python Runner (Cinema Stabilizer v3)',
+      name: 'uv Python Runner (Cinema Stabilizer v4)',
       status: 'ok',
-      detail: 'OpenCV 6-DOF + DIS stabilizer enabled',
+      detail: 'OpenCV 6-DOF + Ghost-Free Freeze + DIS MC-DeBoil stabilizer enabled',
     });
   } else {
     results.push({
-      name: 'uv Python Runner (Cinema Stabilizer v3)',
+      name: 'uv Python Runner (Cinema Stabilizer v4)',
       status: 'warn',
       detail:
         'Optional — Cinema stabilization will automatically use FFmpeg fallback',

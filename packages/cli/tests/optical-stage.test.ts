@@ -19,7 +19,7 @@ import {
   evaluateOpticalCamera2D,
   getTactileSurfaceStyle,
 } from '../../remotion/src/index';
-import * as vfxExports from '../../remotion/src/kits/vfx/index';
+import * as opticsExports from '../../remotion/src/optics/index';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -138,9 +138,9 @@ test('evaluateOpticalCamera2D interpolates rack focus (focalZ & aperture) and re
 });
 
 test('StageLightingRig, OpticalStage2D, and DepthPlane obey Clean Frame 0 and filter:none on focal plane', () => {
-  assert.equal(vfxExports.OpticalStage2D, OpticalStage2D);
-  assert.equal(vfxExports.DepthPlane, DepthPlane);
-  assert.equal(vfxExports.StageLightingRig, StageLightingRig);
+  assert.equal(opticsExports.OpticalStage2D, OpticalStage2D);
+  assert.equal(opticsExports.DepthPlane, DepthPlane);
+  assert.equal(opticsExports.StageLightingRig, StageLightingRig);
 
   for (const styleId of [
     'editorial-press',

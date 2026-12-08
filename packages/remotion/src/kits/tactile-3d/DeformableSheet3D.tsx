@@ -55,6 +55,16 @@ export interface DeformableSheet3DProps {
   frontRoughnessMap?: THREE.Texture | null;
   frontMetalnessMap?: THREE.Texture | null;
   frontBumpMap?: THREE.Texture | null;
+  /** Optional camera-space / tangent-space 3D normal map (e.g. from `npx make-pictures assets maps --types=normals`; load with `colorSpace: THREE.NoColorSpace`). */
+  frontNormalMap?: THREE.Texture | null;
+  /** Strength multiplier for `frontNormalMap` (default `[0.85, 0.85]`). */
+  normalScale?: number | [number, number];
+  /** Optional depth/height displacement map (e.g. from `npx make-pictures assets maps --types=depth`; load with `colorSpace: THREE.NoColorSpace`). */
+  frontDisplacementMap?: THREE.Texture | null;
+  /** Displacement depth scale in 3D scene units (default `0.04`). */
+  displacementScale?: number;
+  /** Displacement bias offset in 3D scene units (default `-0.02`). */
+  displacementBias?: number;
   backRoughnessMap?: THREE.Texture | null;
   backMetalnessMap?: THREE.Texture | null;
   backBumpMap?: THREE.Texture | null;
@@ -87,6 +97,9 @@ export interface ResolvedDeformableSheetMaterialConfig {
   clearcoat: number;
   clearcoatRoughness: number;
   bumpScale: number;
+  normalScale?: [number, number];
+  displacementScale?: number;
+  displacementBias?: number;
   sheen: number;
   sheenRoughness: number;
   sheenColor: string | undefined;
@@ -178,6 +191,9 @@ export interface DeformableSheetMaterialScalars {
   clearcoat: number;
   clearcoatRoughness: number;
   bumpScale: number;
+  normalScale?: [number, number];
+  displacementScale?: number;
+  displacementBias?: number;
   sheen: number;
   sheenRoughness: number;
   sheenColor?: string;
@@ -245,6 +261,15 @@ export function syncDeformableSheetMaterials(
     scalars.frontRoughness,
     scalars.frontMetalness
   );
+  if (scalars.normalScale && frontMat.normalScale) {
+    frontMat.normalScale.set(scalars.normalScale[0], scalars.normalScale[1]);
+  }
+  if (scalars.displacementScale !== undefined) {
+    frontMat.displacementScale = scalars.displacementScale;
+  }
+  if (scalars.displacementBias !== undefined) {
+    frontMat.displacementBias = scalars.displacementBias;
+  }
   applyFaceScalars(
     backMat,
     scalars.backColor,
@@ -286,6 +311,11 @@ export const DeformableSheet3D: React.FC<DeformableSheet3DProps> = ({
   frontRoughnessMap = null,
   frontMetalnessMap = null,
   frontBumpMap = null,
+  frontNormalMap = null,
+  normalScale = 0.85,
+  frontDisplacementMap = null,
+  displacementScale = 0.04,
+  displacementBias = -0.02,
   backRoughnessMap = null,
   backMetalnessMap = null,
   backBumpMap = null,
@@ -398,6 +428,8 @@ export const DeformableSheet3D: React.FC<DeformableSheet3DProps> = ({
       roughnessMap: materialConfig.frontRoughnessMap,
       metalnessMap: frontMetalnessMap ?? null,
       bumpMap: materialConfig.frontBumpMap,
+      normalMap: frontNormalMap ?? null,
+      displacementMap: frontDisplacementMap ?? null,
     });
 
     const backMat = new THREE.MeshPhysicalMaterial({
@@ -434,6 +466,8 @@ export const DeformableSheet3D: React.FC<DeformableSheet3DProps> = ({
     materialConfig.frontRoughnessMap,
     frontMetalnessMap,
     materialConfig.frontBumpMap,
+    frontNormalMap,
+    frontDisplacementMap,
     materialConfig.backRoughnessMap,
     backMetalnessMap,
     materialConfig.backBumpMap,
@@ -457,6 +491,11 @@ export const DeformableSheet3D: React.FC<DeformableSheet3DProps> = ({
     clearcoat: materialConfig.clearcoat,
     clearcoatRoughness: materialConfig.clearcoatRoughness,
     bumpScale: materialConfig.bumpScale,
+    normalScale: Array.isArray(normalScale)
+      ? normalScale
+      : [normalScale, normalScale],
+    displacementScale: frontDisplacementMap ? displacementScale : 0,
+    displacementBias: frontDisplacementMap ? displacementBias : 0,
     sheen: materialConfig.sheen,
     sheenRoughness: materialConfig.sheenRoughness,
     sheenColor: materialConfig.sheenColor,

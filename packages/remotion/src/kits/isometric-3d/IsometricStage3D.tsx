@@ -1,20 +1,15 @@
 import React, { useMemo } from 'react';
 import { useCurrentFrame } from 'remotion';
-import { useStudioStyle, type ArtWorld } from "../..";
+import { useStudioStyle } from '../../style/StyleProvider';
 import {
   ContactShadowDisc3D,
   StagePostProcessing3D,
-} from '../vfx/StagePostProcessing3D';
-import { IsometricScenicSet3D } from './IsometricScenicSet3D';
+} from '../tactile-3d/StagePostProcessing3D';
 import { computeIsometricLightRig } from './isometricMaterials';
 
 export interface IsometricStage3DProps {
   radius?: number;
   showGrid?: boolean;
-  /** Mount the 3D architectural studio room behind & around speakers (default `true`) */
-  showScenicSet?: boolean;
-  /** Optional explicit scenic room world override (`'auto'` uses `resolveArtWorld(style)`) */
-  scenicVariant?: 'auto' | ArtWorld;
   accentColor?: string;
   surfaceColor?: string;
   /** Render atmospheric volumetric light cones on window-gobo / darkroom-halation rigs */
@@ -26,8 +21,6 @@ export interface IsometricStage3DProps {
 export const IsometricStage3D: React.FC<IsometricStage3DProps> = ({
   radius = 5.4,
   showGrid = false,
-  showScenicSet = true,
-  scenicVariant = 'auto',
   accentColor,
   surfaceColor,
   atmosphericBeams,
@@ -173,15 +166,6 @@ export const IsometricStage3D: React.FC<IsometricStage3DProps> = ({
             style.palette.inkBorder,
           ]}
           position={[0, 0.002, 0]}
-        />
-      ) : null}
-
-      {showScenicSet ? (
-        <IsometricScenicSet3D
-          radius={radius}
-          variant={scenicVariant}
-          accentColor={resolvedAccent}
-          surfaceColor={surfaceColor}
         />
       ) : null}
 

@@ -1,22 +1,7 @@
-import React, { useContext, useEffect, useMemo } from 'react';
-import { Internals } from 'remotion';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { useStudioStyle } from "../..";
-
-function useOptionalRemotionFrame(): number {
-  const canUseRemotion = useContext(Internals.CanUseRemotionHooks);
-  const seqCtx = useContext(Internals.SequenceContext);
-  let timelinePos: number;
-  try {
-    timelinePos = Internals.Timeline.useTimelinePosition();
-  } catch {
-    return 1;
-  }
-  if (!canUseRemotion) {
-    return 1;
-  }
-  return timelinePos - (seqCtx ? seqCtx.cumulatedFrom + seqCtx.relativeFrom : 0);
-}
+import { useStudioStyle } from '../../style/StyleProvider';
+import { useOptionalRemotionFrame } from '../../utils/optionalRemotionFrame';
 
 export interface DioramaStage3DProps {
   variant?: 'minimal-plinth' | 'flat-sheet' | 'open-book';

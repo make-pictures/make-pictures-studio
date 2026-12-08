@@ -282,6 +282,57 @@ export function hashRefFiles(
   }));
 }
 
+export function extractExportedJson<T>(
+  source: string,
+  exportName: string
+): T | null {
+  const re = new RegExp(
+    `export\\s+const\\s+${exportName}(?:\\s*:[^=]+)?\\s*=\\s*`
+  );
+  const match = re.exec(source);
+  if (!match) return null;
+
+  let i = match.index + match[0].length;
+  while (i < source.length && /\s/.test(source[i])) i += 1;
+  if (source.startsWith('null', i)) return null;
+
+  const open = source[i];
+  if (open !== '{' && open !== '[') return null;
+  const close = open === '{' ? '}' : ']';
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let j = i; j < source.length; j += 1) {
+    const ch = source[j];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === open) {
+      depth += 1;
+    } else if (ch === close) {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return JSON.parse(source.slice(i, j + 1)) as T;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export function summarizeStagePlan(
   stage: CinemaStageName,
   slug: string,

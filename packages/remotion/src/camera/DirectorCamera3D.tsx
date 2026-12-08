@@ -590,9 +590,7 @@ export function evaluateDirectorCamera3D(
   };
 }
 
-export interface DirectorCamera3DProps {
-  anchors: Record<string, StageAnchor3D>;
-  shots: ShotSpec3D[];
+interface DirectorCamera3DBaseProps {
   handheldIntensity?: number;
   impulses?: CameraImpulse[];
   safeBox9x16Compensation?: boolean;
@@ -601,6 +599,27 @@ export interface DirectorCamera3DProps {
   seed?: number;
   children?: React.ReactNode;
 }
+
+export type DirectorCamera3DProps =
+  | (DirectorCamera3DBaseProps & {
+      /**
+       * Pre-evaluated camera pose from `evaluateDirectorCamera3D()`.
+       * Pass this whenever a scene also computes camera-locked transforms (such as
+       * `<ScreenGlassLayer3D>` or `projectScreenGlassPose`) so the Three.js camera
+       * and screen-locked meshes share the exact same pose with zero seed/duration drift.
+       */
+      evaluatedPose: ResolvedCameraPose3D;
+      anchors?: Record<string, StageAnchor3D>;
+      shots?: ShotSpec3D[];
+    })
+  | (DirectorCamera3DBaseProps & {
+      evaluatedPose?: undefined;
+      anchors: Record<string, StageAnchor3D>;
+      shots: ShotSpec3D[];
+    });
+
+const EMPTY_ANCHORS: Record<string, StageAnchor3D> = {};
+const EMPTY_SHOTS: ShotSpec3D[] = [];
 
 interface R3FCameraLike {
   up: { set(x: number, y: number, z: number): void };
@@ -655,8 +674,9 @@ function resolveR3FRootState(
  * in 2D-only projects and Node CLI environments.
  */
 export const DirectorCamera3D: React.FC<DirectorCamera3DProps> = ({
-  anchors,
-  shots,
+  evaluatedPose,
+  anchors = EMPTY_ANCHORS,
+  shots = EMPTY_SHOTS,
   handheldIntensity = 0.22,
   impulses,
   safeBox9x16Compensation = true,
@@ -671,6 +691,7 @@ export const DirectorCamera3D: React.FC<DirectorCamera3DProps> = ({
 
   const solved = useMemo(
     () =>
+      evaluatedPose ??
       evaluateDirectorCamera3D({
         frame,
         fps,
@@ -687,6 +708,7 @@ export const DirectorCamera3D: React.FC<DirectorCamera3DProps> = ({
         seed,
       }),
     [
+      evaluatedPose,
       frame,
       fps,
       width,
