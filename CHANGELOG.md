@@ -6,7 +6,7 @@ The project adheres to [Semantic Versioning](https://semver.org/) and is release
 
 ---
 
-## [Unreleased]
+## [3.2.0] — 2026-12-08
 
 ### Added
 - **Gemini Nano Banana 3 (`gemini-nano-banana-3`) Full Integration (`v1beta` / `Api-Revision: 2026-05-20`):**
@@ -39,6 +39,8 @@ The project adheres to [Semantic Versioning](https://semver.org/) and is release
 - **Live Gemini Interactions API Schema (`gemini-client.ts`):** Added `steps[].content` (`type: "model_output"`) extraction alongside `outputs`, moved API keys out of `?key=` URL query strings into `x-goog-api-key` headers, and added `AbortSignal.timeout()` guards on Gemini HTTP requests.
 - **Cinema Pipeline Reliability:** Fixed unreachable `startInteractionId` fallback in `keyframes.ts`, guarded `master_wide` metadata reads in `set.ts` for crop-only runs, fixed `audio.ts` mixed fade/copy concat stream normalization & probed-duration music offset accumulation, stopped `export-remotion.ts` from copying unused `*_start.png` files into `public/`, and made `stabilizer.ts` JSON writes atomic.
 - **Cross-Platform & QA Fixes:** Added `shell: process.platform === 'win32'` on `.cmd` spawns (`render`, `init`, `onboard`, `create-make-pictures`, build/publish scripts), fixed `qa-contact-sheet.ts` / `audit-direction.ts` false-positive `0f` outro violations when `--duration` is omitted, and added `invalidate()` to `PaperCameraRig3D`.
+
+🔗 [GitHub Release `v3.2.0`](https://github.com/make-pictures/make-pictures-studio/releases/tag/v3.2.0)
 
 ---
 

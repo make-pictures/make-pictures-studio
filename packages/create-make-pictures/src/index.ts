@@ -87,7 +87,7 @@ function readOwnPackageVersion(): string {
   } catch {
     // fallback below
   }
-  return '3.1.0';
+  return '3.2.0';
 }
 
 function buildPackageJson(name: string): Record<string, unknown> {
