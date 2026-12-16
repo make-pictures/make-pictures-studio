@@ -6,6 +6,36 @@ The project adheres to [Semantic Versioning](https://semver.org/) and is release
 
 ---
 
+## [3.3.0] — 2026-12-16
+
+### Added
+- **Two-Track Studio Architecture & Guided Onboarding (`onboard`, `doctor`, `init`, `create-make-pictures`):**
+  - Rebuilt the entire onboarding and documentation flow around **two clear production tracks** (retiring the confusing third "Hybrid" positioning):
+    - **Track 1 — Motion:** 100% code-generated `2D / 2.5D / 3D` in Remotion + ElevenLabs (`ELEVENLABS_API_KEY` only, or `--mock`).
+    - **Track 2 — Cinema:** Gemini Nano Banana 3 + Gemini Omni 1.2 + ElevenLabs + optional `60 FPS` Remotion overlays & 2K normal-map relighting (`ELEVENLABS_API_KEY` + `GEMINI_API_KEY` from Google AI Studio).
+  - Added `--track=motion|cinema` to `onboard`, `init`, and `create-make-pictures`, persisting `"track"` in `make-pictures.json`, guiding Google AI Studio key setup for Cinema, and reporting per-track readiness + AI skills hygiene in `npx make-pictures doctor`.
+  - `create-make-pictures` now wires `"cinema": "make-pictures cinema"` and automatically includes 3D peer dependencies when `--space=2.5d|3d` is requested while keeping 2D/Cinema scaffolds zero-`three`.
+- **Two-Point Lip-Sync Calibration & Mouth Audit (`cinema lipsync`, `computeTwoPointLipSync`):**
+  - Added `npx make-pictures cinema lipsync <slug> [--points=8]` stage to detect active speech windows (`22%` peak RMS, reporting `hasSpeech: false` on silent clips), compute exact two-point `startFrom` + `playbackRate` with EOF-freeze prevention, flag `recommendLCutAtSec` before silent tails, generate uniform `320×180` mouth-audit contact sheets, and wire `lipSync` end-to-end into `cinema-manifest.ts` → `<CinemaSequence />` → `<CinemaShotPlate />`.
+- **WebGL2 2K Normal-Map Relighting & Organic Cinema Overlays (`@make-pictures/remotion/kits/cinema`):**
+  - Added zero-`three` `<NormalLitPlate />` (WebGL2 mipmapped 2K albedo + OpenGL/DirectX normal-map dynamic lighting with deterministic `delayRender` synchronization and Clean Frame 0 support).
+  - Added `<LightDustDissipation />` (`2.4 s` deterministic seeded dust dissipation) and `createBorderlessScrimStyle()` (edge-free radial scrims accepting RGB triplets or `#RGB`/`#RRGGBB` hex colors).
+- **Stabilizer v4 Polygonal Architecture Locks (`--lock-polygon`, `lockPolygons`):**
+  - Extended `stabilize_cinema_shot.py` and `StabilizeConfigSchema` with arbitrary polygonal structural locks, border-ring foreground occlusion protection (so moving hands pass cleanly over locked backgrounds), per-frame FFmpeg streaming, and `lock_zone_mad_raw`/`lock_zone_mad_out` audit metrics.
+
+### Changed & Simplified
+- **Two Flagship Showcase Examples (`examples/`, `src/Root.tsx`):** Simplified the monorepo showcase to `StyleLab` + 1 flagship Track 1 Motion demo (`IsometricDialogueDemo`, upgraded with a full 28s non-looping ElevenLabs score and 100% procedural wall art) + 1 flagship Track 2 Cinema demo (`ClockmakersLantern` on `gemini-nano-banana-3`), removing 4 redundant examples and 11 orphaned `docs/showcase/` binaries (~9.2 MB).
+- **Rebuilt Documentation & 6 Canonical AI Skills:** Streamlined all 6 READMEs (`README.md`, `README.pl.md`, `packages/{cli,remotion,create-make-pictures}/README.md`, `styles/README.md`), `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/make-pictures-studio.mdc`, and all 6 canonical skills (`skills/*`) with concrete production standards (3-proposal Cinema style gate, 1:1 blueprints, 3-camera 35° framing, pedagogical storytelling, scientific/anatomical review gates, and zero-overlap sound demonstrations).
+
+### Fixed
+- **CLI & Render Reliability:** Stopped `make-pictures render` from overriding composition native FPS unless `--fps=<n>` is explicitly passed; enabled automatic `--gl=angle` detection for `<NormalLitPlate />`; fixed `parseImportedModuleMap` when preceded by side-effect CSS imports; hardened `qa-contact-sheet` example-origin detection, voice audition path sanitization, `generate-image` exit code when `GEMINI_API_KEY` is missing, live ElevenLabs duration alignment, Polish `lang: 'pl'` voice override guard, music cache hash duration inclusion, and `dialogueInputs` cadence auditing.
+- **Gemini Transport & Batch Resilience:** Added retry/backoff (honoring `Retry-After`) on `429/5xx` & network errors, tightened `pollInteraction` deadline clamping, eliminated positional batch fallback cross-contamination in NB3, and added `SafeCinemaIdSchema` / duplicate-ID / fade-color / `endSec > startSec` validation.
+- **Remotion Runtime & Release Hygiene:** Fixed React 19 StrictMode cache poisoning in `fontLoader.ts`, overlapping shot snap in `DirectorCamera3D`, Clean Frame 0 on `BrowserFrame`/`PhoneFrame`, cloud wraparound jump in `ScenicBackdropLayers`, grid shift in `HorizontalFeatureGrid2x2`, empty-needle guard in `getWordTriggerFrame`, zero-duration guard in `SmartMusicBed`, `--otp` redaction & prerelease tag detection in `publish-packages.ts`, and expanded zero-`three` verification in `verify-npm-pack.ts` across all 6 2D kits.
+
+🔗 [GitHub Release `v3.3.0`](https://github.com/make-pictures/make-pictures-studio/releases/tag/v3.3.0)
+
+---
+
 ## [3.2.0] — 2026-12-08
 
 ### Added

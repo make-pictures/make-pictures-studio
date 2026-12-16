@@ -1,7 +1,7 @@
 {
   "name": "create-make-pictures",
-  "version": "3.2.0",
-  "description": "Scaffold a native Remotion 4 + React 19 video project pre-wired with @make-pictures/remotion, @make-pictures/cli, StyleLab, and ElevenLabs AI Audio.",
+  "version": "3.3.0",
+  "description": "Scaffold a native Remotion 4 + React 19 video project for Track 1 (Motion + ElevenLabs) or Track 2 (Cinema with Nano Banana 3 + Omni 1.2 + ElevenLabs).",
   "homepage": "https://make.pictures",
   "repository": {
     "type": "git",

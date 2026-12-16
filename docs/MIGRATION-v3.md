@@ -23,18 +23,16 @@ In v3.0.0, 5 overlapping packages (`core`, `kits`, `studio`, `cli`, `create-make
 # Remove deprecated v2 packages and Vite Studio dependencies
 npm uninstall @make-pictures/core @make-pictures/kits @make-pictures/studio vite @vitejs/plugin-react
 
-# Install v3.0 runtime + CLI + Remotion >= 4.0.545 + React 19
-npm install @make-pictures/remotion@^3.0.0 \
+# Install v3+ runtime + CLI + Remotion >= 4.0.545 + React 19
+npm install @make-pictures/remotion@^3.3.0 \
   remotion@^4.0.545 \
   @remotion/cli@^4.0.545 \
   @remotion/bundler@^4.0.545 \
   @remotion/renderer@^4.0.545 \
-  @remotion/google-fonts@^4.0.545 \
   @remotion/media-utils@^4.0.545 \
-  @remotion/zod-types@^4.0.545 \
-  react@^19.1.0 react-dom@^19.1.0 zod@^3.24.2 lucide-react
+  react@^19.1.0 react-dom@^19.1.0 zod@^3.24.2
 
-npm install -D @make-pictures/cli@^3.0.0 @types/react@^19.1.0 @types/react-dom@^19.1.0
+npm install -D @make-pictures/cli@^3.3.0 @types/react@^19.1.0 @types/react-dom@^19.1.0
 ```
 
 > **Optional 3D stack:** `three`, `@react-three/fiber@^9`, `@react-three/drei@^10`, and `@remotion/three@^4.0.545` are optional `peerDependencies` of `@make-pictures/remotion`. Pure 2D projects no longer need to install Three.js.
@@ -79,7 +77,7 @@ find . -name "*.props.json" -delete
 | `@make-pictures/core/types` | `@make-pictures/remotion/types` | `AudioManifestFile`, `AudioSceneSpec`, `SceneVoiceoverData`, `DialogueVoiceSegment` |
 | `@make-pictures/core/utils` | `@make-pictures/remotion/utils` | `createSeededRandom`, `getSpeechStateAtFrame`, timestamp helpers |
 | `@make-pictures/core/theme` | **Removed** | Replace `THEME` / `STUDIO_THEME` with `useStudioStyle()` from `@make-pictures/remotion/style`; `VoiceoverCaptionBar` moved to `@make-pictures/remotion/audio` |
-| `@make-pictures/kits/<kit>` | `@make-pictures/remotion/kits/<kit>` | All 10 kits: `editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `vfx`, `paper-diorama-3d`, `isometric-3d`, `tactile-3d` |
+| `@make-pictures/kits/<kit>` | `@make-pictures/remotion/kits/<kit>` | All 10 kits: `editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `paper-diorama-3d`, `isometric-3d`, `tactile-3d`, `cinema` |
 | *(new in v3.0)* | `@make-pictures/remotion/style-lab` | `<StyleLabComposition />`, `StyleLabSchema`, `DEFAULT_STYLE_LAB_PROPS` |
 | *(new in v3.0)* | `@make-pictures/remotion/elements` | `REMOTION_ELEMENTS_CATALOG` (7 flagship Remotion Elements) |
 
@@ -192,7 +190,7 @@ If your existing repository keeps videos in `productions/` instead of `src/video
 
 - **Preview & Props editing:** Run `npx remotion studio src/index.ts` (or `npx make-pictures studio`). Every `<Composition schema={...} defaultProps={...} />`—including `StyleLab`—is editable live in Remotion Studio's native Props panel at 60 FPS.
 - **Hard Director QA Gate:** `npx make-pictures qa <CompositionId>` now uses `@remotion/renderer`'s native `selectComposition()` and works on **any** standard Remotion project—even without an `audio.json` manifest.
-- **AI Agent Skills:** Install official Remotion skills alongside the 5 lean `make.pictures` skills:
+- **AI Agent Skills:** Install official Remotion skills alongside the 6 lean `make.pictures` skills:
 
 ```bash
 npx remotion skills add

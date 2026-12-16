@@ -46,7 +46,7 @@ export const REMOTION_ELEMENTS_CATALOG: ReadonlyArray<MakePicturesElementSpec> =
       dimensions: { width: 1920, height: 1080 },
       durationInFrames: 300,
       dependencies: [
-        { name: '@make-pictures/remotion', version: '3.1.0' },
+        { name: '@make-pictures/remotion', version: '3.3.0' },
       ],
       initialProps: {
         styleId: 'editorial-press',
@@ -107,7 +107,7 @@ export const EditorialMediaCardElement: React.FC<EditorialMediaCardElementProps>
       dimensions: { width: 1920, height: 1080 },
       durationInFrames: 270,
       dependencies: [
-        { name: '@make-pictures/remotion', version: '3.1.0' },
+        { name: '@make-pictures/remotion', version: '3.3.0' },
       ],
       initialProps: {
         styleId: 'archival-chronicle',
@@ -162,7 +162,7 @@ export const FloatingEditorialDisplayElement: React.FC<FloatingEditorialDisplayE
       dimensions: { width: 1920, height: 1080 },
       durationInFrames: 300,
       dependencies: [
-        { name: '@make-pictures/remotion', version: '3.1.0' },
+        { name: '@make-pictures/remotion', version: '3.3.0' },
       ],
       initialProps: {
         styleId: 'minimal-product',
@@ -262,7 +262,7 @@ export const AnimatedBarRaceElement: React.FC<AnimatedBarRaceElementProps> = ({
       dimensions: { width: 1920, height: 1080 },
       durationInFrames: 300,
       dependencies: [
-        { name: '@make-pictures/remotion', version: '3.1.0' },
+        { name: '@make-pictures/remotion', version: '3.3.0' },
       ],
       initialProps: {
         styleId: 'glass-studio',
@@ -349,7 +349,7 @@ export const ProductBrowserFrameElement: React.FC<ProductBrowserFrameElementProp
       dimensions: { width: 1920, height: 1080 },
       durationInFrames: 300,
       dependencies: [
-        { name: '@make-pictures/remotion', version: '3.1.0' },
+        { name: '@make-pictures/remotion', version: '3.3.0' },
       ],
       initialProps: {
         styleId: 'cyber-telemetry',
@@ -441,7 +441,7 @@ export const MotionDiagramStageElement: React.FC<MotionDiagramStageElementProps>
       dimensions: { width: 1920, height: 1080 },
       durationInFrames: 300,
       dependencies: [
-        { name: '@make-pictures/remotion', version: '3.1.0' },
+        { name: '@make-pictures/remotion', version: '3.3.0' },
         { name: '@remotion/three', version: null },
         { name: '@react-three/fiber', version: '9.8.2' },
         { name: 'three', version: '0.187.0' },
@@ -531,7 +531,7 @@ export const PaperCutout3DElement: React.FC<PaperCutout3DElementProps> = ({
       dimensions: null,
       durationInFrames: 360,
       dependencies: [
-        { name: '@make-pictures/remotion', version: '3.1.0' },
+        { name: '@make-pictures/remotion', version: '3.3.0' },
         { name: '@remotion/media-utils', version: null },
       ],
       initialProps: {
