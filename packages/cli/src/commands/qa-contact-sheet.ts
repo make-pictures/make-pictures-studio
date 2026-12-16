@@ -935,9 +935,10 @@ export async function runQaContactSheetCommand(
   const isAutoGrid =
     !options.grid || options.grid.trim().toLowerCase() === 'auto';
 
+  const safeCompFileId = compositionId.replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^\.+/, '') || 'composition';
   const resolvedOutPath = options.outPath
     ? path.resolve(rootDir, options.outPath)
-    : path.resolve(studioDir, 'out', `qa-${compositionId}.png`);
+    : path.resolve(studioDir, 'out', `qa-${safeCompFileId}.png`);
   fs.mkdirSync(path.dirname(resolvedOutPath), { recursive: true });
 
   const entryPoint = resolveRemotionEntryPoint({
@@ -968,8 +969,14 @@ export async function runQaContactSheetCommand(
     resolvedAudioPath,
     config.fps
   );
+  const relSourceFromStudio = sourceFile
+    ? path.relative(studioDir, sourceFile).replace(/\\/g, '/')
+    : '';
   const isExampleOrigin = Boolean(
-    sourceFile && sourceFile.replace(/\\/g, '/').includes('/examples/')
+    isEngineMonorepo &&
+      relSourceFromStudio &&
+      (relSourceFromStudio.startsWith('examples/') ||
+        relSourceFromStudio === 'examples')
   );
 
   const publicDir = path.resolve(studioDir, config.publicDir);

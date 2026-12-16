@@ -1173,6 +1173,10 @@ interface RawAudioManifestJson {
   scenes?: Array<{
     id: string;
     text?: string;
+    dialogueInputs?: Array<{
+      text?: string;
+      voiceId?: string;
+    }>;
     durationInFrames?: number;
     durationInSeconds?: number;
   }>;
@@ -1320,8 +1324,20 @@ export function auditCompositionDirection(
         const visualSpanSeconds = visualSpanFrames / fps;
 
         const sceneDef = scenesById.get(seg.sceneId);
-        if (sceneDef?.text) {
-          const wordCount = countSpokenWords(sceneDef.text);
+        const rawSceneSpoken =
+          sceneDef?.text?.trim() ||
+          (Array.isArray(sceneDef?.dialogueInputs)
+            ? sceneDef.dialogueInputs
+                .map((d) => d.text?.trim() ?? '')
+                .filter(Boolean)
+                .join(' ')
+            : '');
+        const cleanSceneSpoken = rawSceneSpoken
+          .replace(/\[[^\]]+\]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (cleanSceneSpoken) {
+          const wordCount = countSpokenWords(cleanSceneSpoken);
           const wordsPerSec = wordCount / visualSpanSeconds;
           if (wordsPerSec > 2.8 + 1e-6) {
             violations.push({

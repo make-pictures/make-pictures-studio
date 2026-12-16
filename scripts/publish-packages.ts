@@ -148,6 +148,10 @@ async function main(): Promise<void> {
     }
 
     const publishArgs = ['publish', `./${target.dir}`, '--access', 'public'];
+    const prereleaseMatch = pkg.version.match(/-([0-9A-Za-z-]+)/);
+    if (prereleaseMatch) {
+      publishArgs.push('--tag', prereleaseMatch[1]!);
+    }
 
     if (dryRun) {
       publishArgs.push('--dry-run');
@@ -161,7 +165,10 @@ async function main(): Promise<void> {
       publishArgs.push('--provenance');
     }
 
-    console.log(`  $ npm ${publishArgs.join(' ')}`);
+    const displayArgs = publishArgs.map((arg) =>
+      arg.startsWith('--otp=') ? '--otp=******' : arg
+    );
+    console.log(`  $ npm ${displayArgs.join(' ')}`);
 
     const result = spawnSync(npmCmd, publishArgs, {
       stdio: 'inherit',

@@ -53,6 +53,7 @@ export const CinemaSequence: React.FC<CinemaSequenceProps> = ({
               cleanFirstFrame={plateCleanFirstFrame}
               fadeInFrames={shot.fadeInFrames ?? defaultFadeInFrames}
               fadeOutFrames={shot.fadeOutFrames ?? defaultFadeOutFrames}
+              lipSync={shot.lipSync}
             >
               {renderOverlay ? renderOverlay(shot, index) : null}
             </CinemaShotPlate>

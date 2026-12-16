@@ -10,9 +10,12 @@ import {
 import { ensureWorkspaceStylesDir } from './styles';
 import {
   DEFAULT_MAKE_PICTURES_CONFIG,
+  findInstalledPackageJson,
   loadMakePicturesConfig,
   resolveWorkspaceContext,
+  saveMakePicturesTrack,
   syncBundledSkillsToProject,
+  type ProductionTrack,
 } from './workspace-paths';
 import { getNpxCommand } from '../utils/cli-helpers';
 
@@ -24,6 +27,7 @@ export interface InitCommandOptions {
   style?: string;
   voice?: string;
   lang?: 'pl' | 'en';
+  track?: ProductionTrack;
   force?: boolean;
   skipRemotionSkills?: boolean;
   remotionSkillsRunner?: (rootDir: string) => boolean;
@@ -76,10 +80,7 @@ function findMissingPackages(rootDir: string): string[] {
 
   return REQUIRED_RUNTIME_PACKAGES.filter((pkgName) => {
     if (declaredDeps.has(pkgName)) return false;
-    const parts = pkgName.split('/');
-    return !fs.existsSync(
-      path.join(rootDir, 'node_modules', ...parts, 'package.json')
-    );
+    return !findInstalledPackageJson(rootDir, pkgName);
   });
 }
 
@@ -167,9 +168,19 @@ export async function runInitCommand(
     fs.mkdirSync(studioDir, { recursive: true });
     fs.writeFileSync(
       configPath,
-      `${JSON.stringify({ ...DEFAULT_MAKE_PICTURES_CONFIG, lang }, null, 2)}\n`,
+      `${JSON.stringify(
+        {
+          ...DEFAULT_MAKE_PICTURES_CONFIG,
+          lang,
+          ...(options.track ? { track: options.track } : {}),
+        },
+        null,
+        2
+      )}\n`,
       'utf8'
     );
+  } else if (options.track) {
+    saveMakePicturesTrack(studioDir, options.track, lang);
   }
 
   const config = loadMakePicturesConfig(studioDir);
@@ -219,7 +230,7 @@ export async function runInitCommand(
   const missingPkgs = findMissingPackages(rootDir);
 
   console.log('\n==============================================================');
-  console.log(' ✨ Initialized make.pictures v3 Toolkit');
+  console.log(' ✨ Initialized make.pictures Two-Track Toolkit');
   console.log('==============================================================');
   console.log(`  • Workspace Root:  ${dirRel === '.' ? '.' : dirRel}`);
   console.log(`  • Remotion Entry:  ${path.relative(rootDir, entryPath)}`);
@@ -238,18 +249,22 @@ export async function runInitCommand(
   }
 
   if (missingPkgs.length > 0) {
-    console.log('\n📦 Install missing v3 packages:');
+    console.log('\n📦 Install missing packages:');
     console.log(`   npm install ${missingPkgs.join(' ')}`);
   }
 
   console.log('\n🚀 Next commands:');
-  console.log(`   1. npx make-pictures onboard${dirFlag}`);
+  console.log(`   1. npx make-pictures onboard${options.track ? ` --track=${options.track}` : ''}${dirFlag}`);
   console.log(
     dirRel === '.'
       ? '   2. npx remotion studio'
       : `   2. npx make-pictures studio${dirFlag}`
   );
-  console.log(`   3. npx make-pictures new my-film --space=2d${dirFlag}`);
+  if (options.track === 'cinema') {
+    console.log(`   3. npx make-pictures cinema init my-film --lang=${lang}${dirFlag}`);
+  } else {
+    console.log(`   3. npx make-pictures new my-film --space=2d${dirFlag}`);
+  }
   console.log(`   4. npx make-pictures qa MyFilm${dirFlag}`);
 
   return {

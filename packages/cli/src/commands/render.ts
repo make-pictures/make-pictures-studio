@@ -24,6 +24,7 @@ export interface RenderCommandOptions {
   entryPoint?: string;
   compositionId: string;
   outPath?: string;
+  fps?: number;
   noMaster?: boolean;
   propsArg?: string;
   glAngle?: boolean;
@@ -32,7 +33,7 @@ export interface RenderCommandOptions {
 }
 
 const THREE_USAGE_RE =
-  /from\s+['"](?:three|@remotion\/three|@react-three\/(?:fiber|drei)|@make-pictures\/remotion\/kits\/(?:paper-diorama-3d|isometric-3d|tactile-3d))['"]|<ThreeCanvas\b|<DirectorCamera3D\b/;
+  /from\s+['"](?:three|@remotion\/three|@react-three\/(?:fiber|drei)|@make-pictures\/remotion\/kits\/(?:paper-diorama-3d|isometric-3d|tactile-3d))['"]|<ThreeCanvas\b|<DirectorCamera3D\b|<NormalLitPlate\b/;
 
 /**
  * Lightweight source/import scan to detect whether a composition uses Three.js / WebGL 3D
@@ -165,7 +166,7 @@ export async function runRenderCommand(
     path.relative(rootDir, entryPoint),
     compositionId,
     resolvedOutPath,
-    `--fps=${config.fps}`,
+    ...(options.fps ? [`--fps=${options.fps}`] : []),
     `--concurrency=${resolvedConcurrency}`,
     `--timeout=${resolvedTimeout}`,
     `--public-dir=${publicDir}`,
@@ -173,13 +174,24 @@ export async function runRenderCommand(
     ...(options.propsArg ? [`--props=${options.propsArg}`] : []),
   ];
 
+  const fpsBadge = options.fps ? `${options.fps} FPS` : 'Composition FPS';
   console.log('==============================================================');
   console.log(
-    ` 🎞️  make.pictures — ${config.fps} FPS Render (${compositionId}${
+    ` 🎞️  make.pictures — ${fpsBadge} Render (${compositionId}${
       usesThree ? ' • GPU ANGLE' : ''
     })`
   );
   console.log('==============================================================');
+
+  if (process.platform === 'win32') {
+    for (const arg of args) {
+      if (/[&|<>^%\r\n]/.test(arg)) {
+        throw new Error(
+          `Unsafe Windows shell metacharacter in render argument: ${arg.slice(0, 60)}`
+        );
+      }
+    }
+  }
 
   execFileSync(remotionBin, args, {
     cwd: rootDir,

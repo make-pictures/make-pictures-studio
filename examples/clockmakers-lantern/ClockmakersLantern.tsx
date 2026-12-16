@@ -31,7 +31,7 @@ export const clockmakersLanternSchema = z.object({
   brandSubtitle: z.string().default('CINEMA STUDIO'),
   brandTagline: z
     .string()
-    .default('Cast & 360° Set Bibles • Keyframed Storyboards • 60 FPS Hybrid Cinema'),
+    .default('Cast & 360° Set Bibles • Nano Banana 3 • Gemini Omni Cinema'),
 });
 
 export type ClockmakersLanternProps = z.infer<typeof clockmakersLanternSchema>;

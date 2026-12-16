@@ -174,7 +174,7 @@ function assertValidUpscaleInputDimensions(
 
 function isAtLeast2KUpscaleTier(width: number, height: number): boolean {
   const patches = Math.ceil(width / 32) * Math.ceil(height / 32);
-  return patches > 2048 || Math.max(width, height) >= 4096;
+  return patches > 2048 || Math.max(width, height) >= 2048;
 }
 
 /**
@@ -833,6 +833,9 @@ export async function generateImagesBatchNB3(
     };
     if (item.background) {
       imageConfig.background = item.background;
+      if (item.background === 'transparent') {
+        imageConfig.mimeType = 'image/png';
+      }
     }
 
     const thinkingLevel = (item.thinkingLevel ?? 'high').toUpperCase();
@@ -972,15 +975,21 @@ export async function generateImagesBatchNB3(
       );
     }
 
+    const hasAnyExplicitKey = responseEntries.some((entry) =>
+      Boolean(entry.key ?? entry.metadata?.key)
+    );
     const byKey = new Map<string, BatchGenerateContentResponseItem>();
     responseEntries.forEach((entry, idx) => {
-      const key = entry.key ?? entry.metadata?.key ?? opts.items[idx]?.key;
+      const explicitKey = entry.key ?? entry.metadata?.key;
+      const key = explicitKey ?? (!hasAnyExplicitKey ? opts.items[idx]?.key : undefined);
       if (key) byKey.set(key, entry);
     });
 
     for (let idx = 0; idx < opts.items.length; idx += 1) {
       const item = opts.items[idx]!;
-      const entry = byKey.get(item.key) ?? responseEntries[idx];
+      const entry = hasAnyExplicitKey
+        ? byKey.get(item.key)
+        : byKey.get(item.key) ?? responseEntries[idx];
       if (!entry) {
         throw new Error(
           `Gemini batch job ${batchName} did not return a response for item "${item.key}".`
@@ -1341,7 +1350,14 @@ export async function decomposeImageLayersNB3(
   const layers: DecomposedLayerEntry[] = [];
   for (let i = 0; i < mediaItems.length; i += 1) {
     const bytes = await resolveMediaBytes(mediaItems[i]!, apiKey, fetchImpl);
-    if (!bytes) continue;
+    if (!bytes) {
+      if (i === 0) {
+        throw new Error(
+          `Gemini layer decomposition interaction ${interactionId} failed to resolve background Layer 0 bytes.`
+        );
+      }
+      continue;
+    }
 
     const fileName = i === 0 ? 'layer_0_bg.png' : `layer_${i}.png`;
     const absPath = path.join(opts.outDir, fileName);
@@ -1361,6 +1377,12 @@ export async function decomposeImageLayersNB3(
       height: probed.height,
       hasAlpha: i > 0,
     });
+  }
+
+  if (layers.length < 2) {
+    throw new Error(
+      `Gemini layer decomposition interaction ${interactionId} decoded only ${layers.length} layer(s) (expected >= 2).`
+    );
   }
 
   let preservedOriginalBg = false;
@@ -1608,7 +1630,7 @@ export interface GenerateDensePerceptionMapNB3Options {
 
 const DENSE_PERCEPTION_PROMPTS: Record<DensePerceptionMapType, string> = {
   normals:
-    'Generate a pixel-aligned camera-space 3D surface normal map for this exact input image. Encode unit normals (+x right, +y up, +z toward the camera) directly as lossless RGB where R=(1-nx)/2*255, G=(1+ny)/2*255, B=(1+nz)/2*255. Maintain exact 1:1 pixel alignment with zero cropping, zero text, and zero borders.',
+    'Generate a pixel-aligned OpenGL camera-space 3D surface normal map for this exact input image. Encode unit normals (+x right, +y up, +z toward the camera) directly as lossless RGB where R=(1+nx)/2*255, G=(1+ny)/2*255, B=(1+nz)/2*255. Maintain exact 1:1 pixel alignment with zero cropping, zero text, and zero borders.',
   depth:
     'Generate a pixel-aligned monocular metric depth map for this exact input image. Encode physical depth smoothly from near (0m, darkest) to far (infinity, brightest) with crisp object boundaries and exact 1:1 pixel alignment, zero cropping, zero text, and zero borders.',
   instances:

@@ -54,10 +54,10 @@ test('createMakePicturesApp scaffolds a standard Remotion 4 + React 19 project w
       devDependencies: Record<string, string>;
     };
     assert.equal(pkg.scripts.studio, 'remotion studio src/index.ts');
-    assert.equal(pkg.dependencies['@make-pictures/remotion'], '^3.2.0');
+    assert.equal(pkg.dependencies['@make-pictures/remotion'], '^3.3.0');
     assert.equal(pkg.dependencies.remotion, '^4.0.545');
     assert.equal(pkg.dependencies.react, '^19.1.0');
-    assert.equal(pkg.devDependencies['@make-pictures/cli'], '^3.2.0');
+    assert.equal(pkg.devDependencies['@make-pictures/cli'], '^3.3.0');
     assert.equal('vite' in pkg.dependencies, false);
     assert.equal('vite' in pkg.devDependencies, false);
 
@@ -93,14 +93,14 @@ test('createMakePicturesApp scaffolds a standard Remotion 4 + React 19 project w
   }
 });
 
-test('create-make-pictures stays ultra-thin (< 350 LOC) with version 3.2.0 and zero bundled assets', () => {
+test('create-make-pictures stays ultra-thin (< 350 LOC) with version 3.3.0 and zero bundled assets', () => {
   const pkg = JSON.parse(
     fs.readFileSync(
       path.resolve(import.meta.dirname, '../../create-make-pictures/package.json'),
       'utf8'
     )
   ) as { version: string; files: string[] };
-  assert.equal(pkg.version, '3.2.0');
+  assert.equal(pkg.version, '3.3.0');
   assert.equal(pkg.files.includes('assets'), false);
 
   const src = fs.readFileSync(
@@ -112,4 +112,49 @@ test('create-make-pictures stays ultra-thin (< 350 LOC) with version 3.2.0 and z
     lineCount <= 350,
     `Expected ultra-thin create-make-pictures/src/index.ts (<= 350 LOC), got ${lineCount}`
   );
+});
+
+test('createMakePicturesApp wires --track=cinema and installs 3D peer deps only for 2.5d/3d spaces', async () => {
+  const parentDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmp-track-3d-'));
+  try {
+    const cinemaDir = path.join(parentDir, 'cinema-project');
+    await createMakePicturesApp({
+      targetDir: cinemaDir,
+      track: 'cinema',
+      lang: 'en',
+      install: false,
+    });
+    const cinemaPkg = JSON.parse(
+      fs.readFileSync(path.join(cinemaDir, 'package.json'), 'utf8')
+    ) as {
+      scripts: Record<string, string>;
+      dependencies: Record<string, string>;
+    };
+    const cinemaConfig = JSON.parse(
+      fs.readFileSync(path.join(cinemaDir, 'make-pictures.json'), 'utf8')
+    ) as { track?: string };
+    assert.equal(cinemaConfig.track, 'cinema');
+    assert.equal(cinemaPkg.scripts.cinema, 'make-pictures cinema');
+    assert.equal('three' in cinemaPkg.dependencies, false);
+
+    const motion3dDir = path.join(parentDir, 'motion-3d-project');
+    await createMakePicturesApp({
+      targetDir: motion3dDir,
+      track: 'motion',
+      space: '3d',
+      lang: 'pl',
+      install: false,
+    });
+    const motion3dPkg = JSON.parse(
+      fs.readFileSync(path.join(motion3dDir, 'package.json'), 'utf8')
+    ) as {
+      dependencies: Record<string, string>;
+      devDependencies: Record<string, string>;
+    };
+    assert.ok(motion3dPkg.dependencies.three);
+    assert.ok(motion3dPkg.dependencies['@remotion/three']);
+    assert.ok(motion3dPkg.devDependencies['@types/three']);
+  } finally {
+    fs.rmSync(parentDir, { recursive: true, force: true });
+  }
 });

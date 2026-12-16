@@ -62,7 +62,7 @@
     "prompt": "Playful comedic late-night podcast studio jazz-funk score: lazy morning Rhodes piano and warm upright bass, bursting into a tip-toe comedic funk scramble at 124 BPM with pizzicato bass and crisp woodblock hits, then snapping seamlessly into a smooth velvet golden-hour broadcast jazz-funk groove with warm electric piano resolve fading cleanly to silence, instrumental only",
     "moodPreset": "upbeat-launch",
     "forceInstrumental": true,
-    "durationSeconds": 22,
+    "durationSeconds": 28,
     "baseVolume": 0.25,
     "duckedVolume": 0.085,
     "fadeOutSeconds": 1.4,
@@ -83,7 +83,7 @@
     "sections": [
       {
         "name": "Lazy Morning Rhodes & Upright Bass",
-        "durationMs": 7000,
+        "durationMs": 9000,
         "positiveLocalStyles": [
           "relaxed sunny morning lounge Rhodes chords",
           "warm plucked upright bass",
@@ -93,7 +93,7 @@
       },
       {
         "name": "Playful Tip-Toe Funk Scramble at 124 BPM",
-        "durationMs": 8000,
+        "durationMs": 10000,
         "positiveLocalStyles": [
           "bouncy comedic 124 BPM tip-toe funk groove",
           "playful pizzicato strings and snappy clavinet",
@@ -103,7 +103,7 @@
       },
       {
         "name": "Smooth Velvet Late-Night Jazz-Funk ON AIR Resolve",
-        "durationMs": 7000,
+        "durationMs": 9000,
         "positiveLocalStyles": [
           "smooth charismatic golden-hour late-night show jazz-funk",
           "warm silky Rhodes electric piano and subtle horn pad",

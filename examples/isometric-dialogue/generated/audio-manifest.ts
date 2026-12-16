@@ -1763,11 +1763,11 @@ export const MUSIC_MANIFEST: ProductionMusicEntry | null = {
   "id": "five-seconds-to-air-score",
   "mode": "composition-plan",
   "provider": "elevenlabs-music",
-  "specHash": "de43b3e5afcdb26294cd1828c12103fb135d0ae84f7da0908899a4d0553a184a",
+  "specHash": "cfafd6a05282d8eafbe58dd73c36c06c01b6320b1046c322d95cb781b7056b5e",
   "audioFile": "examples/isometric-dialogue/audio/music/five-seconds-to-air-score.mp3",
-  "durationInSeconds": 22,
+  "durationInSeconds": 28,
   "moodPreset": "upbeat-launch",
-  "generatedAt": "2026-11-24T15:58:56.619Z",
+  "generatedAt": "2026-12-16T21:04:11.532Z",
   "songTitle": null,
   "genres": []
 };

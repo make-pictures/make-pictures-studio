@@ -107,11 +107,15 @@ export async function runDoctorCommand(
       }
     } else {
       const defaultVoice = getDefaultVoiceIdForLang(config.lang);
-      fs.writeFileSync(
-        envLocalPath,
-        `ELEVENLABS_API_KEY=your_elevenlabs_api_key_here\nELEVENLABS_VOICE_ID=${defaultVoice}\nELEVENLABS_MODEL_ID=${DEFAULT_ELEVENLABS_MODEL_ID}\n`,
-        { mode: 0o600 }
-      );
+      const envLines = [
+        'ELEVENLABS_API_KEY=your_elevenlabs_api_key_here',
+        `ELEVENLABS_VOICE_ID=${defaultVoice}`,
+        `ELEVENLABS_MODEL_ID=${DEFAULT_ELEVENLABS_MODEL_ID}`,
+      ];
+      if (config.track === 'cinema') {
+        envLines.push('GEMINI_API_KEY=your_gemini_api_key_here');
+      }
+      fs.writeFileSync(envLocalPath, `${envLines.join('\n')}\n`, { mode: 0o600 });
     }
     console.log('📄 Created `.env.local` template.\n');
   }
@@ -284,20 +288,48 @@ export async function runDoctorCommand(
     });
   }
 
-  // 7. Cinema Studio diagnostics (Gemini API Key & uv OpenCV v4 stabilizer)
-  const isGeminiPlaceholder = isMissingGeminiApiKey(process.env.GEMINI_API_KEY);
-  if (!isGeminiPlaceholder) {
+  // 6b. AI Director Skills & AGENTS.md check
+  const hasAgentsMd = fs.existsSync(path.join(rootDir, 'AGENTS.md'));
+  const hasSkillsDir =
+    fs.existsSync(path.join(rootDir, '.agents', 'skills')) ||
+    fs.existsSync(path.join(rootDir, 'skills'));
+  if (hasAgentsMd && hasSkillsDir) {
     results.push({
-      name: 'Gemini API Key (Cinema Studio)',
+      name: 'AI Director Skills & AGENTS.md',
       status: 'ok',
-      detail: 'Configured in environment/.env.local (Nano Banana 3 / Omni & AI images enabled)',
+      detail: 'AGENTS.md and bundled make.pictures skills present',
     });
   } else {
     results.push({
-      name: 'Gemini API Key (Cinema Studio)',
+      name: 'AI Director Skills & AGENTS.md',
       status: 'warn',
-      detail:
-        'Optional — needed for Nano Banana 3 (Paid Tier) / Omni & AI images; --mock and --dry-run work without it',
+      detail: 'Missing AGENTS.md or .agents/skills/ — run `npx make-pictures init` to sync skills',
+    });
+  }
+
+  // 7. Cinema Studio diagnostics (Gemini API Key & uv OpenCV v4 stabilizer)
+  const isGeminiPlaceholder = isMissingGeminiApiKey(process.env.GEMINI_API_KEY);
+  const isCinemaTrack = config.track === 'cinema';
+  const isMotionOnlyTrack = config.track === 'motion';
+  if (!isGeminiPlaceholder) {
+    results.push({
+      name: 'Gemini API Key (Track 2 Cinema)',
+      status: 'ok',
+      detail: 'Configured in environment/.env.local (Nano Banana 3 + Gemini Omni enabled)',
+    });
+  } else if (isMotionOnlyTrack) {
+    results.push({
+      name: 'Gemini API Key (Track 2 Cinema)',
+      status: 'ok',
+      detail: 'Not required for Track 1 (Motion); add anytime from https://aistudio.google.com/apikey to unlock Cinema',
+    });
+  } else {
+    results.push({
+      name: 'Gemini API Key (Track 2 Cinema)',
+      status: 'warn',
+      detail: isCinemaTrack
+        ? 'Required for active Track 2 (Cinema) — get a key at https://aistudio.google.com/apikey and add GEMINI_API_KEY to .env.local'
+        : 'Optional — needed only for Track 2 (Cinema: Nano Banana 3 + Omni); --mock and --dry-run work without it',
     });
   }
 
@@ -305,9 +337,9 @@ export async function runDoctorCommand(
     results.push({
       name: 'uv Python Runner (Cinema Stabilizer v4)',
       status: 'ok',
-      detail: 'OpenCV 6-DOF + Ghost-Free Freeze + DIS MC-DeBoil stabilizer enabled',
+      detail: 'OpenCV 6-DOF + Ghost-Free Freeze + DIS MC-DeBoil + Polygonal Locks enabled',
     });
-  } else {
+  } else if (!isMotionOnlyTrack) {
     results.push({
       name: 'uv Python Runner (Cinema Stabilizer v4)',
       status: 'warn',
@@ -327,8 +359,43 @@ export async function runDoctorCommand(
   }
 
   const dirFlag = dirRel !== '.' ? ` --dir=${dirRel}` : '';
-  console.log('✨ Remotion toolkit environment is ready! Next steps:');
-  console.log('   1. Launch Remotion Studio:     npx remotion studio');
-  console.log('   2. Connect ElevenLabs API key: npx make-pictures onboard');
-  console.log(`   3. Build audio & timestamps:   npx make-pictures audio${dirFlag}`);
+  const motionReady = !isPlaceholder;
+  const cinemaReady = !isPlaceholder && !isGeminiPlaceholder;
+
+  console.log('🎬 Production Track Readiness:');
+  if (config.track) {
+    console.log(
+      `   • Active Track:        ${config.track === 'cinema' ? 'Track 2 — Cinema' : 'Track 1 — Motion'} (make-pictures.json)`
+    );
+  }
+  console.log(
+    `   ${motionReady ? '✅' : '⚠️ '} Track 1 — Motion   (Code 2D/2.5D/3D + ElevenLabs): ${motionReady ? 'READY' : 'Add ELEVENLABS_API_KEY (or use --mock)'}`
+  );
+  console.log(
+    `   ${cinemaReady ? '✅' : '⚠️ '} Track 2 — Cinema   (Nano Banana 3 + Omni + ElevenLabs): ${
+      cinemaReady
+        ? 'READY'
+        : isPlaceholder && isGeminiPlaceholder
+          ? 'Add ELEVENLABS_API_KEY + GEMINI_API_KEY (https://aistudio.google.com/apikey)'
+          : isGeminiPlaceholder
+            ? 'Add GEMINI_API_KEY from Google AI Studio (https://aistudio.google.com/apikey)'
+            : 'Add ELEVENLABS_API_KEY'
+    }`
+  );
+  console.log('\n🚀 Next steps:');
+  console.log('   1. Guided setup (pick track):  npx make-pictures onboard');
+  console.log(
+    dirRel !== '.'
+      ? `   2. Launch Remotion Studio:     npx make-pictures studio${dirFlag}`
+      : '   2. Launch Remotion Studio:     npx remotion studio'
+  );
+  if (config.track === 'motion') {
+    console.log(`   3. Track 1 (Motion) new film:  npx make-pictures new my-film${dirFlag}`);
+  } else if (config.track === 'cinema') {
+    console.log(`   3. Track 2 (Cinema) new film:  npx make-pictures cinema init my-film${dirFlag}`);
+    console.log(`   4. Track 1 (Motion) new film:  npx make-pictures new my-film${dirFlag}  (also available)`);
+  } else {
+    console.log(`   3. Track 1 (Motion) new film:  npx make-pictures new my-film${dirFlag}`);
+    console.log(`   4. Track 2 (Cinema) new film:  npx make-pictures cinema init my-film${dirFlag}`);
+  }
 }

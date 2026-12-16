@@ -1,3 +1,5 @@
+import type { TwoPointLipSyncResult } from './lipSync';
+
 export interface CinemaManifestShot {
   shotId: string;
   title?: string;
@@ -10,6 +12,8 @@ export interface CinemaManifestShot {
   bgColor?: string;
   muted?: boolean;
   cleanFirstFrame?: boolean;
+  /** Optional two-point lip-sync timing emitted by `cinema lipsync` + `cinema export-remotion` */
+  lipSync?: Pick<TwoPointLipSyncResult, 'startFrom' | 'playbackRate'>;
 }
 
 export interface CinemaManifest {

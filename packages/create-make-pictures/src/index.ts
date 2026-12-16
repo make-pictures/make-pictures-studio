@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export type StarterSpace = '2d' | '2.5d' | '3d';
+export type StarterTrack = 'motion' | 'cinema';
 export type StarterKitId =
   | 'editorial-collage'
   | 'vector-scene-2d'
@@ -16,6 +17,7 @@ export type StarterKitId =
 
 export interface CreateMakePicturesOptions {
   targetDir: string;
+  track?: StarterTrack;
   space?: StarterSpace;
   kit?: StarterKitId;
   style?: string;
@@ -24,6 +26,7 @@ export interface CreateMakePicturesOptions {
   force?: boolean;
 }
 
+const VALID_TRACKS = new Set<StarterTrack>(['motion', 'cinema']);
 const VALID_SPACES = new Set<StarterSpace>(['2d', '2.5d', '3d']);
 const VALID_KITS = new Set<StarterKitId>([
   'editorial-collage', 'vector-scene-2d', 'kinetic-typography',
@@ -73,25 +76,19 @@ function mergeGitignore(targetDir: string): void {
 
 function readOwnPackageVersion(): string {
   try {
-    const dir =
-      typeof __dirname === 'string'
-        ? __dirname
-        : path.dirname(fileURLToPath(import.meta.url));
-    const pkgPath = path.resolve(dir, '..', 'package.json');
-    const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
-      version?: string;
-    };
-    if (typeof parsed.version === 'string' && parsed.version.trim()) {
-      return parsed.version.trim();
-    }
-  } catch {
-    // fallback below
-  }
-  return '3.2.0';
+    const dir = typeof __dirname === 'string' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
+    const parsed = JSON.parse(fs.readFileSync(path.resolve(dir, '..', 'package.json'), 'utf8')) as { version?: string };
+    if (typeof parsed.version === 'string' && parsed.version.trim()) return parsed.version.trim();
+  } catch { /* fallback */ }
+  return '3.3.0';
 }
 
-function buildPackageJson(name: string): Record<string, unknown> {
+function buildPackageJson(name: string, includeThreePeers = false): Record<string, unknown> {
   const pkgVersion = readOwnPackageVersion();
+  const threeDeps = includeThreePeers
+    ? { '@react-three/drei': '^10.7.9', '@react-three/fiber': '^9.8.2', '@remotion/three': '^4.0.545', three: '^0.187.0' }
+    : {};
+  const threeDevDeps = includeThreePeers ? { '@types/three': '^0.187.0' } : {};
   return {
     name,
     version: '0.1.0',
@@ -105,6 +102,7 @@ function buildPackageJson(name: string): Record<string, unknown> {
       voices: 'make-pictures voices',
       styles: 'make-pictures styles',
       new: 'make-pictures new',
+      cinema: 'make-pictures cinema',
       onboard: 'make-pictures onboard',
       doctor: 'make-pictures doctor',
       typecheck: 'tsc --noEmit',
@@ -119,12 +117,14 @@ function buildPackageJson(name: string): Record<string, unknown> {
       'react-dom': '^19.1.0',
       remotion: '^4.0.545',
       zod: '^3.24.2',
+      ...threeDeps,
     },
     devDependencies: {
       '@make-pictures/cli': `^${pkgVersion}`,
       '@types/react': '^19.1.0',
       '@types/react-dom': '^19.1.0',
       typescript: '^5.7.3',
+      ...threeDevDeps,
     },
   };
 }
@@ -163,17 +163,10 @@ export const RemotionRoot: React.FC = () => (
 export async function createMakePicturesApp(
   options: CreateMakePicturesOptions
 ): Promise<{ targetDir: string; projectName: string }> {
-  if (options.space && !VALID_SPACES.has(options.space)) {
-    throw new Error(`Invalid --space "${options.space}". Expected: 2d, 2.5d, 3d.`);
-  }
-  if (options.kit && !VALID_KITS.has(options.kit)) {
-    throw new Error(`Unknown --kit "${options.kit}". Expected one of: ${[...VALID_KITS].join(', ')}.`);
-  }
-  if (options.style && !BUILT_IN_STYLE_IDS.has(options.style)) {
-    throw new Error(
-      `Unknown --style "${options.style}". Expected one of: ${[...BUILT_IN_STYLE_IDS].join(', ')}.`
-    );
-  }
+  if (options.track && !VALID_TRACKS.has(options.track)) throw new Error(`Invalid --track "${options.track}". Expected: motion or cinema.`);
+  if (options.space && !VALID_SPACES.has(options.space)) throw new Error(`Invalid --space "${options.space}". Expected: 2d, 2.5d, 3d.`);
+  if (options.kit && !VALID_KITS.has(options.kit)) throw new Error(`Unknown --kit "${options.kit}". Expected one of: ${[...VALID_KITS].join(', ')}.`);
+  if (options.style && !BUILT_IN_STYLE_IDS.has(options.style)) throw new Error(`Unknown --style "${options.style}". Expected one of: ${[...BUILT_IN_STYLE_IDS].join(', ')}.`);
 
   const targetDir = path.resolve(process.cwd(), options.targetDir);
   const projectName = sanitizePackageName(path.basename(targetDir));
@@ -181,16 +174,13 @@ export async function createMakePicturesApp(
   const effectiveSpace = options.space ?? spaceForKit(options.kit);
 
   if (fs.existsSync(targetDir) && !isEffectivelyEmptyDir(targetDir) && !options.force) {
-    throw new Error(
-      `Target directory "${targetDir}" is not empty. Pass --force to scaffold anyway, or choose a new folder.`
-    );
+    throw new Error(`Target directory "${targetDir}" is not empty. Pass --force to scaffold anyway, or choose a new folder.`);
   }
 
-  for (const sub of ['src', 'src/videos', 'styles', 'public']) {
-    fs.mkdirSync(path.join(targetDir, sub), { recursive: true });
-  }
+  for (const sub of ['src', 'src/videos', 'styles', 'public']) fs.mkdirSync(path.join(targetDir, sub), { recursive: true });
 
-  fs.writeFileSync(path.join(targetDir, 'package.json'), `${JSON.stringify(buildPackageJson(projectName), null, 2)}\n`, 'utf8');
+  const includeThreePeers = effectiveSpace === '2.5d' || effectiveSpace === '3d';
+  fs.writeFileSync(path.join(targetDir, 'package.json'), `${JSON.stringify(buildPackageJson(projectName, includeThreePeers), null, 2)}\n`, 'utf8');
   fs.writeFileSync(
     path.join(targetDir, 'tsconfig.json'),
     `${JSON.stringify({
@@ -209,7 +199,7 @@ export async function createMakePicturesApp(
   );
   fs.writeFileSync(
     path.join(targetDir, 'make-pictures.json'),
-    `${JSON.stringify({ entryPoint: 'src/index.ts', publicDir: 'public', videosDir: 'src/videos', stylesDir: 'styles', lang, fps: 60 }, null, 2)}\n`,
+    `${JSON.stringify({ entryPoint: 'src/index.ts', publicDir: 'public', videosDir: 'src/videos', stylesDir: 'styles', lang, fps: 60, ...(options.track ? { track: options.track } : {}) }, null, 2)}\n`,
     'utf8'
   );
   fs.writeFileSync(
@@ -227,7 +217,16 @@ export async function createMakePicturesApp(
   const defaultVoiceId = lang === 'pl' ? 'C8ZVSJxcymeT86xT429O' : 'TX3LPaxmHKxFdv7VOQHJ';
   fs.writeFileSync(
     path.join(targetDir, '.env.example'),
-    `ELEVENLABS_API_KEY=your_elevenlabs_api_key_here\nELEVENLABS_VOICE_ID=${defaultVoiceId}\nELEVENLABS_MODEL_ID=eleven_v4\nGEMINI_API_KEY=your_gemini_api_key_here\n`,
+    [
+      '# Track 1 (Motion) & Track 2 (Cinema) — ElevenLabs voice, music & SFX (https://elevenlabs.io/app/settings/api-keys)',
+      'ELEVENLABS_API_KEY=your_elevenlabs_api_key_here',
+      `ELEVENLABS_VOICE_ID=${defaultVoiceId}`,
+      'ELEVENLABS_MODEL_ID=eleven_v4',
+      '',
+      '# Track 2 (Cinema) only — Google AI Studio key for Nano Banana 3 & Gemini Omni (https://aistudio.google.com/apikey)',
+      'GEMINI_API_KEY=your_gemini_api_key_here',
+      '',
+    ].join('\n'),
     'utf8'
   );
   mergeGitignore(targetDir);
@@ -241,6 +240,7 @@ export async function createMakePicturesApp(
       throw new Error(`npm install exited with status ${res.status ?? 1}. Re-run \`npm install\` inside ${targetDir}.`);
     }
     const initArgs = ['make-pictures', 'init', `--lang=${lang}`];
+    if (options.track) initArgs.push(`--track=${options.track}`);
     if (effectiveSpace) initArgs.push(`--space=${effectiveSpace}`);
     if (options.kit) initArgs.push(`--kit=${options.kit}`);
     if (options.style) initArgs.push(`--style=${options.style}`);
@@ -253,10 +253,15 @@ export async function createMakePicturesApp(
   }
 
   const relDisplay = path.relative(process.cwd(), targetDir) || '.';
-  const kitHint = options.kit ? ` && npx make-pictures new my-film --kit=${options.kit}` : '';
-  console.log(`\n🎬 Created Remotion + make.pictures v3 project: ${projectName}`);
+  const nextSteps: string[] = [];
+  if (relDisplay !== '.') nextSteps.push(`cd ${relDisplay}`);
+  if (options.install === false) nextSteps.push('npm install', `npx make-pictures init --lang=${lang}`);
+  nextSteps.push('npm run onboard');
+  if (options.kit) nextSteps.push(`npx make-pictures new my-film --kit=${options.kit}`);
+  nextSteps.push('npm run studio');
+  console.log(`\n🎬 Created Remotion + make.pictures project: ${projectName}`);
   console.log(`   Location: ${targetDir}`);
-  console.log(`   Next: ${relDisplay !== '.' ? `cd ${relDisplay} && ` : ''}${options.install === false ? 'npm install && ' : ''}npx remotion skills add && npm run onboard && npm run studio${kitHint}`);
+  console.log(`   Next: ${nextSteps.join(' && ')}`);
   return { targetDir, projectName };
 }
 
@@ -292,7 +297,7 @@ export function parseArgs(argv: string[]): { positionals: string[]; flags: Recor
 export async function runCreateCli(argv = process.argv.slice(2)): Promise<void> {
   const { positionals, flags } = parseArgs(argv);
   if (flags.help || positionals.length === 0) {
-    console.log(`create-make-pictures (v${readOwnPackageVersion()})\nUsage: npx create-make-pictures@latest <dir> [--space=2d|2.5d|3d] [--kit=<id>] [--style=<id>] [--lang=en|pl] [--no-install] [--force]`);
+    console.log(`create-make-pictures (v${readOwnPackageVersion()})\nUsage: npx create-make-pictures@latest <dir> [--track=motion|cinema] [--space=2d|2.5d|3d] [--kit=<id>] [--style=<id>] [--lang=en|pl] [--no-install] [--force]`);
     if (!flags.help && positionals.length === 0) {
       throw new Error('Missing <project-directory>. Usage: npx create-make-pictures@latest my-films');
     }
@@ -301,11 +306,10 @@ export async function runCreateCli(argv = process.argv.slice(2)): Promise<void> 
   const readValueFlag = (name: string): string | undefined => {
     const raw = flags[name];
     if (raw === undefined) return undefined;
-    if (typeof raw !== 'string' || !raw.trim()) {
-      throw new Error(`Flag --${name} requires a value (e.g. --${name}=...).`);
-    }
+    if (typeof raw !== 'string' || !raw.trim()) throw new Error(`Flag --${name} requires a value (e.g. --${name}=...).`);
     return raw.trim();
   };
+  const track = readValueFlag('track')?.toLowerCase() as StarterTrack | undefined;
   const space = readValueFlag('space')?.toLowerCase() as StarterSpace | undefined;
   const kit = readValueFlag('kit') as StarterKitId | undefined;
   const style = readValueFlag('style');
@@ -313,24 +317,14 @@ export async function runCreateCli(argv = process.argv.slice(2)): Promise<void> 
   if (rawLang !== undefined && rawLang !== 'pl' && rawLang !== 'en') {
     throw new Error(`Invalid --lang "${rawLang}". Expected: en or pl.`);
   }
-
   await createMakePicturesApp({
-    targetDir: positionals[0]!,
-    space,
-    kit,
-    style,
-    lang: rawLang ?? 'en',
-    install: !Boolean(flags['no-install']),
-    force: Boolean(flags.force),
+    targetDir: positionals[0]!, track, space, kit, style,
+    lang: rawLang ?? 'en', install: !Boolean(flags['no-install']), force: Boolean(flags.force),
   });
 }
 
-function safeRealpath(targetPath: string): string {
-  try {
-    return fs.realpathSync(targetPath);
-  } catch {
-    return path.resolve(targetPath);
-  }
+function safeRealpath(p: string): string {
+  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
 }
 
 const selfFile = typeof __filename === 'string' ? __filename : import.meta.url ? fileURLToPath(import.meta.url) : null;

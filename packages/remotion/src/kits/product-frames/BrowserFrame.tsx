@@ -78,6 +78,10 @@ export const BrowserFrame: React.FC<BrowserFrameProps> = ({
     'mono'
   );
 
+  if (frame <= 0) {
+    return null;
+  }
+
   const enter = spring({
     frame: frame - Math.max(2, enterFrame),
     fps,

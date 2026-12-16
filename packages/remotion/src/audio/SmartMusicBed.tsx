@@ -181,10 +181,11 @@ export function computeMusicBedVolumeAtFrame(params: {
         })
       : 1;
 
-  const fadeOutStart = Math.max(0, durationInFrames - Math.max(0, fadeOutFrames));
+  const safeDuration = Math.max(1, durationInFrames);
+  const fadeOutStart = Math.max(0, safeDuration - Math.max(0, fadeOutFrames));
   const rawFadeOut =
-    fadeOutFrames > 0
-      ? interpolate(frame, [fadeOutStart, durationInFrames], [1, 0], {
+    fadeOutFrames > 0 && fadeOutStart < safeDuration
+      ? interpolate(frame, [fadeOutStart, safeDuration], [1, 0], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
         })

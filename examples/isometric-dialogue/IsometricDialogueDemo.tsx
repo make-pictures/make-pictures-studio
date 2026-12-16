@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import {
   Sequence,
   getRemotionEnvironment,
@@ -8,7 +8,6 @@ import {
   useVideoConfig,
 } from 'remotion';
 import { ThreeCanvas } from '@remotion/three';
-import { useThree } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
 import { z } from 'zod';
@@ -29,7 +28,6 @@ import {
 import {
   DaylightArcRig3D,
   getProceduralPbrMaps,
-  usePreloadedTextures3D,
 } from '@make-pictures/remotion/kits/tactile-3d';
 import {
   FloatingEditorialDisplay,
@@ -123,11 +121,6 @@ const isometricDefaults = isometricDialogueDefaultProps;
 // ============================================================================
 // Module-Scope Static Constants & Audio Descriptors (Zero 60 Hz Allocations)
 // ============================================================================
-
-const EASTER_EGG_ROCKET_URL = staticFile(
-  'examples/paper-diorama/images/rocket-cutout.png'
-);
-const STUDIO_TEXTURE_SPECS = [{ src: EASTER_EGG_ROCKET_URL }] as const;
 
 const THREE_GL_CONFIG = {
   antialias: true,
@@ -399,72 +392,113 @@ const StudioCountdownClock3D: React.FC<{
 
 const StudioEasterEggFrame3D: React.FC<{
   position: [number, number, number];
-  rocketTexture: THREE.Texture | null;
   metalMaps: ReturnType<typeof getProceduralPbrMaps>;
   linenMaps: ReturnType<typeof getProceduralPbrMaps>;
-}> = ({ position, rocketTexture, metalMaps, linenMaps }) => (
-  <group name="studio-skyward-easter-egg-frame" position={position}>
-    {/* Brushed-Brass Gallery Frame */}
-    <mesh castShadow receiveShadow>
-      <boxGeometry args={EGG_FRAME_OUTER_ARGS} />
-      <meshStandardMaterial
-        color="#C9933B"
-        map={metalMaps.map}
-        roughnessMap={metalMaps.roughnessMap}
-        bumpMap={metalMaps.bumpMap}
-        bumpScale={0.008}
-        roughness={0.32}
-        metalness={0.78}
-      />
-    </mesh>
+}> = ({ position, metalMaps, linenMaps }) => {
+  const posterTexture = useMemo<THREE.CanvasTexture | null>(() => {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#102042');
+    grad.addColorStop(1, '#1E3A6E');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#F5C451';
+    ctx.beginPath();
+    ctx.arc(128, 122, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
+    ctx.lineWidth = 5;
+    for (let r = 68; r <= 104; r += 18) {
+      ctx.beginPath();
+      ctx.arc(128, 122, r, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#E06D53';
+    ctx.beginPath();
+    ctx.moveTo(0, 210);
+    ctx.quadraticCurveTo(128, 152, 256, 210);
+    ctx.lineTo(256, 256);
+    ctx.lineTo(0, 256);
+    ctx.closePath();
+    ctx.fill();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }, []);
 
-    {/* Warm Linen-Weave Archival Cream Mat */}
-    <mesh position={[0, 0, 0.018]} receiveShadow>
-      <boxGeometry args={EGG_FRAME_MAT_ARGS} />
-      <meshStandardMaterial
-        color="#FAF5EA"
-        map={linenMaps.map}
-        bumpMap={linenMaps.bumpMap}
-        roughnessMap={linenMaps.roughnessMap}
-        bumpScale={0.01}
-        roughness={0.86}
-        metalness={0.02}
-      />
-    </mesh>
+  useEffect(() => {
+    return () => {
+      posterTexture?.dispose();
+    };
+  }, [posterTexture]);
 
-    {/* Deep Storybook Indigo Poster Backing */}
-    <mesh position={[0, 0, 0.027]}>
-      <planeGeometry args={EGG_FRAME_SKY_ARGS} />
-      <meshStandardMaterial color="#162952" roughness={0.82} metalness={0.02} />
-    </mesh>
+  return (
+    <group name="studio-skyward-easter-egg-frame" position={position}>
+      {/* Brushed-Brass Gallery Frame */}
+      <mesh castShadow receiveShadow>
+        <boxGeometry args={EGG_FRAME_OUTER_ARGS} />
+        <meshStandardMaterial
+          color="#C9933B"
+          map={metalMaps.map}
+          roughnessMap={metalMaps.roughnessMap}
+          bumpMap={metalMaps.bumpMap}
+          bumpScale={0.008}
+          roughness={0.32}
+          metalness={0.78}
+        />
+      </mesh>
 
-    {/* Universe Continuity Easter-Egg Print: Paper Rocket from Skyward! */}
-    <mesh position={[0, 0, 0.031]}>
-      <planeGeometry args={EGG_FRAME_PRINT_ARGS} />
-      <meshStandardMaterial
-        key={rocketTexture ? 'egg-rocket-loaded' : 'egg-rocket-pending'}
-        color={rocketTexture ? '#FFFFFF' : '#F3EAD7'}
-        map={rocketTexture}
-        transparent
-        alphaTest={0.22}
-        roughness={0.76}
-        metalness={0.02}
-      />
-    </mesh>
+      {/* Warm Linen-Weave Archival Cream Mat */}
+      <mesh position={[0, 0, 0.018]} receiveShadow>
+        <boxGeometry args={EGG_FRAME_MAT_ARGS} />
+        <meshStandardMaterial
+          color="#FAF5EA"
+          map={linenMaps.map}
+          bumpMap={linenMaps.bumpMap}
+          roughnessMap={linenMaps.roughnessMap}
+          bumpScale={0.01}
+          roughness={0.86}
+          metalness={0.02}
+        />
+      </mesh>
 
-    {/* Miniature Brushed-Brass Picture Rail */}
-    <mesh position={[0, -0.4, 0.014]} castShadow>
-      <boxGeometry args={EGG_FRAME_RAIL_ARGS} />
-      <meshStandardMaterial
-        color="#C9933B"
-        map={metalMaps.map}
-        roughnessMap={metalMaps.roughnessMap}
-        roughness={0.3}
-        metalness={0.8}
-      />
-    </mesh>
-  </group>
-);
+      {/* Deep Storybook Indigo Poster Backing */}
+      <mesh position={[0, 0, 0.027]}>
+        <planeGeometry args={EGG_FRAME_SKY_ARGS} />
+        <meshStandardMaterial color="#162952" roughness={0.82} metalness={0.02} />
+      </mesh>
+
+      {/* 100% Procedural Studio Print (zero external raster assets) */}
+      <mesh position={[0, 0, 0.031]}>
+        <planeGeometry args={EGG_FRAME_PRINT_ARGS} />
+        <meshStandardMaterial
+          color={posterTexture ? '#FFFFFF' : '#F3EAD7'}
+          map={posterTexture}
+          roughness={0.76}
+          metalness={0.02}
+        />
+      </mesh>
+
+      {/* Miniature Brushed-Brass Picture Rail */}
+      <mesh position={[0, -0.4, 0.014]} castShadow>
+        <boxGeometry args={EGG_FRAME_RAIL_ARGS} />
+        <meshStandardMaterial
+          color="#C9933B"
+          map={metalMaps.map}
+          roughnessMap={metalMaps.roughnessMap}
+          roughness={0.3}
+          metalness={0.8}
+        />
+      </mesh>
+    </group>
+  );
+};
 
 const BouncingCoffeeMug3D: React.FC<{ mug: IsometricMugKinematics }> = ({
   mug,
@@ -677,10 +711,6 @@ const IsometricDialogueCanvasContent: React.FC<{
 }> = ({ mayaColor, leoColor, shadowMapSize }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
-  const advance = useThree((s) => s.advance);
-  const triggerAdvance = useCallback(() => {
-    advance(performance.now());
-  }, [advance]);
 
   // Pre-warm deterministic procedural PBR maps once (zero per-frame allocations)
   const linenMaps = useMemo(
@@ -699,11 +729,6 @@ const IsometricDialogueCanvasContent: React.FC<{
       }),
     []
   );
-
-  const { textures } = usePreloadedTextures3D(STUDIO_TEXTURE_SPECS, {
-    advance: triggerAdvance,
-  });
-  const rocketTexture = textures[EASTER_EGG_ROCKET_URL] ?? null;
 
   if (frame <= 0) return null;
 
@@ -748,6 +773,7 @@ const IsometricDialogueCanvasContent: React.FC<{
         anchors={state.camera.anchors}
         shots={[...state.camera.shots]}
         impulses={[...state.camera.impulses]}
+        evaluatedPose={state.camera.pose}
         handheldIntensity={state.isOnAir ? 0.008 : 0.012}
         seed={505}
       />
@@ -766,10 +792,9 @@ const IsometricDialogueCanvasContent: React.FC<{
           metalMaps={metalMaps}
         />
 
-        {/* Framed Skyward Universe Easter-Egg Mini-Print on Left Acoustic Wall */}
+        {/* Framed Procedural Studio Mini-Print on Left Acoustic Wall */}
         <StudioEasterEggFrame3D
           position={[-1.78, 1.82, wallMountZ]}
-          rocketTexture={rocketTexture}
           metalMaps={metalMaps}
           linenMaps={linenMaps}
         />
@@ -1016,7 +1041,7 @@ const IsometricDialogueDemoInner: React.FC<IsometricDialogueDemoProps> =
             dpr={isRendering ? RENDER_DPR : 1}
             gl={THREE_GL_CONFIG}
           >
-            <StyleProvider style="soft-clay">
+            <StyleProvider style={outerStyle}>
               <IsometricDialogueCanvasContent
                 mayaColor={mayaColor}
                 leoColor={leoColor}

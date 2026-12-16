@@ -8,6 +8,7 @@ import {
 } from 'remotion';
 import { FillLayer } from '../../FillLayer';
 import { useStudioStyle } from '../../style/StyleProvider';
+import type { TwoPointLipSyncResult } from './lipSync';
 
 export interface CinemaShotPlateProps {
   /** Video path relative to `public/` or an absolute/http(s)/data/blob URL */
@@ -34,6 +35,8 @@ export interface CinemaShotPlateProps {
   endAt?: number;
   /** Playback rate multiplier (default `1`) */
   playbackRate?: number;
+  /** Optional two-point lip-sync result (`computeTwoPointLipSync`) overriding `startFrom` & `playbackRate` */
+  lipSync?: Pick<TwoPointLipSyncResult, 'startFrom' | 'playbackRate'>;
   /** Optional foreground overlays layered above the video plate */
   children?: React.ReactNode;
 }
@@ -69,8 +72,11 @@ export const CinemaShotPlate: React.FC<CinemaShotPlateProps> = ({
   startFrom,
   endAt,
   playbackRate = 1,
+  lipSync,
   children,
 }) => {
+  const resolvedStartFrom = lipSync?.startFrom ?? startFrom;
+  const resolvedPlaybackRate = lipSync?.playbackRate ?? playbackRate;
   const frame = useCurrentFrame();
   const { durationInFrames: configDurationInFrames } = useVideoConfig();
   const studioStyle = useStudioStyle();
@@ -97,8 +103,8 @@ export const CinemaShotPlate: React.FC<CinemaShotPlateProps> = ({
 
   if (fadeOutFrames > 0 && effectiveDuration > 1) {
     const clampedFadeOut = Math.min(fadeOutFrames, effectiveDuration - 1);
-    const outStart = Math.max(0, effectiveDuration - clampedFadeOut);
-    const outEnd = Math.max(outStart + 1, effectiveDuration - 1);
+    const outEnd = effectiveDuration - 1;
+    const outStart = Math.max(0, outEnd - clampedFadeOut);
     opacity *= interpolate(frame, [outStart, outEnd], [1, 0], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
@@ -111,9 +117,9 @@ export const CinemaShotPlate: React.FC<CinemaShotPlateProps> = ({
         src={resolveCinemaVideoSrc(src)}
         muted={muted}
         volume={muted ? 0 : volume}
-        startFrom={startFrom}
+        startFrom={resolvedStartFrom}
         endAt={endAt}
-        playbackRate={playbackRate}
+        playbackRate={resolvedPlaybackRate}
         style={{
           width: '100%',
           height: '100%',

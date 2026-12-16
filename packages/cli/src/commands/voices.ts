@@ -14,6 +14,7 @@ import {
   type ElevenLabsModelInfo,
 } from '@make-pictures/remotion/audio/voices';
 import { hasActiveElevenLabsApiKey } from './audio';
+import { assertSafeIdSegment } from '../utils/cli-helpers';
 import { resolveWorkspaceContext } from './workspace-paths';
 
 export interface DiscoveredVoiceEntry {
@@ -259,9 +260,10 @@ export async function runVoicesCommand(
       process.env.ELEVENLABS_MODEL_ID?.trim() ||
       DEFAULT_ELEVENLABS_MODEL_ID;
     const text = options.audition.trim();
+    const safeVoiceFileId = assertSafeIdSegment(voiceId, 'voice');
     const outPath = options.out
       ? path.resolve(rootDir, options.out)
-      : path.join(studioDir, 'out', 'voice-audition', `${voiceId}.mp3`);
+      : path.join(studioDir, 'out', 'voice-audition', `${safeVoiceFileId}.mp3`);
 
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
     const synth = options.deps?.synthesizeAudition ?? defaultSynthesizeAudition;

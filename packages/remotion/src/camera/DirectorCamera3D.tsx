@@ -481,9 +481,12 @@ export function evaluateDirectorCamera3D(
       const lateralDir =
         currPose.lookAt[0] - prevPose.lookAt[0] >= 0 ? 1 : -1;
 
-      pos = lerpVec3(prevPose.pos, currPose.pos, p);
-      lookAt = lerpVec3(prevPose.lookAt, currPose.lookAt, p);
-      fov = prevPose.fov + (currPose.fov - prevPose.fov) * p + whipArc * 2.4;
+      const startPos: [number, number, number] = [pos[0], pos[1], pos[2]];
+      const startLookAt: [number, number, number] = [lookAt[0], lookAt[1], lookAt[2]];
+      const startFov = fov;
+      pos = lerpVec3(startPos, currPose.pos, p);
+      lookAt = lerpVec3(startLookAt, currPose.lookAt, p);
+      fov = startFov + (currPose.fov - startFov) * p + whipArc * 2.4;
       rollDeg += lateralDir * -3.6 * whipArc;
       velocity = Math.max(velocity, whipArc);
       continue;
@@ -499,9 +502,12 @@ export function evaluateDirectorCamera3D(
           mass: 1.4,
         },
       });
-      const blendedLook = lerpVec3(prevPose.lookAt, currPose.lookAt, p);
-      const r0x = prevPose.pos[0] - prevPose.lookAt[0];
-      const r0z = prevPose.pos[2] - prevPose.lookAt[2];
+      const startPos: [number, number, number] = [pos[0], pos[1], pos[2]];
+      const startLookAt: [number, number, number] = [lookAt[0], lookAt[1], lookAt[2]];
+      const startFov = fov;
+      const blendedLook = lerpVec3(startLookAt, currPose.lookAt, p);
+      const r0x = startPos[0] - startLookAt[0];
+      const r0z = startPos[2] - startLookAt[2];
       const r1x = currPose.pos[0] - currPose.lookAt[0];
       const r1z = currPose.pos[2] - currPose.lookAt[2];
 
@@ -515,7 +521,7 @@ export function evaluateDirectorCamera3D(
 
       const angle = a0 + (a1 - a0) * p;
       const radius = rad0 + (rad1 - rad0) * p;
-      const camY = prevPose.pos[1] + (currPose.pos[1] - prevPose.pos[1]) * p;
+      const camY = startPos[1] + (currPose.pos[1] - startPos[1]) * p;
       const midArc = Math.sin(Math.PI * clamp(p, 0, 1));
 
       lookAt = blendedLook;
@@ -524,7 +530,7 @@ export function evaluateDirectorCamera3D(
         camY,
         blendedLook[2] + Math.cos(angle) * radius,
       ];
-      fov = prevPose.fov + (currPose.fov - prevPose.fov) * p;
+      fov = startFov + (currPose.fov - startFov) * p;
       velocity = Math.max(velocity, midArc * 0.42);
       continue;
     }
@@ -536,9 +542,12 @@ export function evaluateDirectorCamera3D(
       config: SPRING_PRESETS.calmCamera,
     });
     const midArc = 0.5 * (1 - Math.cos(2 * Math.PI * clamp(p, 0, 1)));
-    pos = lerpVec3(prevPose.pos, currPose.pos, p);
-    lookAt = lerpVec3(prevPose.lookAt, currPose.lookAt, p);
-    fov = prevPose.fov + (currPose.fov - prevPose.fov) * p;
+    const startPos: [number, number, number] = [pos[0], pos[1], pos[2]];
+    const startLookAt: [number, number, number] = [lookAt[0], lookAt[1], lookAt[2]];
+    const startFov = fov;
+    pos = lerpVec3(startPos, currPose.pos, p);
+    lookAt = lerpVec3(startLookAt, currPose.lookAt, p);
+    fov = startFov + (currPose.fov - startFov) * p;
     velocity = Math.max(velocity, midArc * 0.32);
   }
 

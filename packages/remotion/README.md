@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://make.pictures"><img src="https://make.pictures/brand/make-pictures-logo.svg" alt="make.pictures — Production & Audio/QA Toolkit for Remotion" width="420" /></a>
+  <a href="https://make.pictures"><img src="https://make.pictures/brand/make-pictures-logo.svg" alt="make.pictures — 60 FPS Runtime for Remotion" width="400" /></a>
 </p>
 
 <p align="center">
@@ -10,72 +10,37 @@
 
 # `@make-pictures/remotion`
 
-The unified React/TypeScript visual runtime for **make.pictures** — built cleanly for **Remotion 4** (`remotion studio`, `remotion render`, and web `@remotion/player`).
+The `60 FPS` React/TypeScript visual runtime for **make.pictures** — built for **Remotion 4** (`npx remotion studio`, `remotion render`, and `@remotion/player`).
 
-Zero Node.js or ElevenLabs runtime dependencies, `sideEffects: false`, dual ESM/CJS builds, and strictly isolated subpath exports so 2D projects never pay for or install `three`.
+Zero Node.js runtime dependencies, `sideEffects: false`, and isolated subpath exports so **2D Motion** and **Cinema** projects never have to install Three.js.
 
 ## Install
 
 ```bash
-npm install @make-pictures/remotion remotion @remotion/media-utils zod
+npm install @make-pictures/remotion remotion @remotion/media-utils react react-dom zod
 ```
 
-Optional 3D peer dependencies (only needed for `paper-diorama-3d`, `isometric-3d`, and `tactile-3d` kits):
+Optional 3D peer dependencies (only needed for `paper-diorama-3d`, `isometric-3d`, and `tactile-3d`):
 
 ```bash
 npm install three @react-three/fiber @react-three/drei @remotion/three
 ```
 
-## Subpath Exports
+## What's Inside (Two Tracks)
 
-| Subpath | Contents |
-| :--- | :--- |
-| `@make-pictures/remotion` | Zero-`three` root barrel: `style`, `audio`, `director`, `optics`, `kinematics`, `DirectorCamera2D`, `utils`, `types` |
-| `@make-pictures/remotion/style` | `StyleProvider`, `StyleBackdrop`, 10 `BUILT_IN_STYLES`, `DimensionalSpace`, `StylePresetSchema`, `TYPOGRAPHY_FLOOR_1080P`, `SPRING_PRESETS`, `getCardChromeStyle`, `getStyleSpringConfig` |
-| `@make-pictures/remotion/style/presets` | Pure React-free style data and Zod schemas |
-| `@make-pictures/remotion/audio` | `VoiceoverTrack`, `SmartMusicBed`, `SoundCue`, `acousticPresets` |
-| `@make-pictures/remotion/audio/voices` | Pure React-free curated PL/EN voice catalog and ElevenLabs model profiles (`eleven_v4`, `eleven_v3`) |
-| `@make-pictures/remotion/camera` | `DirectorCamera2D`, `DirectorCamera3D`, `evaluateDirectorCamera3D`, Shot DSL & camera basis math |
-| `@make-pictures/remotion/kinematics` | Zero-`three` Disney animation curves (`disneyEase`, `evaluateArc3D`) and 15-axis 3D OBB SAT collision auditing (`obbClearanceSat3D`, `auditSceneCollisions3D`) |
-| `@make-pictures/remotion/director` | `ContinuousSceneFlow`, `SceneSubViewDissolve`, `ClippedSurfaceChrome`, `ScenicBackdropLayers`, `computeSceneTimingFromVoiceover` |
-| `@make-pictures/remotion/optics` | `OpticalStage2D`, `StageLightingRig`, `getTactileSurfaceStyle` |
-| `@make-pictures/remotion/types` | Shared TypeScript types: `BuiltinVisualKitId`, `VisualKitId`, `AudioManifestFile`, `SceneVoiceoverData`, `WordTimestamp`, `CompositionSceneSegment` |
-| `@make-pictures/remotion/utils` | Deterministic PRNG (`createSeededRandom`) and voiceover timestamp helpers (`getActiveWordAtFrame`, `getWordTriggerFrame`) |
-| `@make-pictures/remotion/style-lab` | Native `<StyleLabComposition />`, `StyleLabSchema`, `DEFAULT_STYLE_LAB_PROPS` for Remotion Studio |
-| `@make-pictures/remotion/elements` | `REMOTION_ELEMENTS_CATALOG` — 7 flagship standalone Remotion Elements |
-| `@make-pictures/remotion/kits/<kit>` | 10 visual kits: `editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames`, `paper-diorama-3d`, `isometric-3d`, `tactile-3d`, `cinema` |
-
-## Quick Usage in `src/Root.tsx`
-
-```tsx
-import React from 'react';
-import { Composition } from 'remotion';
-import {
-  DEFAULT_STYLE_LAB_PROPS,
-  StyleLabComposition,
-  StyleLabSchema,
-} from '@make-pictures/remotion/style-lab';
-
-export const RemotionRoot: React.FC = () => (
-  <Composition
-    id="StyleLab"
-    component={StyleLabComposition}
-    schema={StyleLabSchema}
-    defaultProps={DEFAULT_STYLE_LAB_PROPS}
-    durationInFrames={360}
-    fps={60}
-    width={1920}
-    height={1080}
-  />
-);
-```
+| Subpath | Track | Highlights |
+| :--- | :---: | :--- |
+| `@make-pictures/remotion` | Both | Zero-`three` root barrel: styles, audio, director, optics, kinematics, 2D camera, utils & types |
+| `@make-pictures/remotion/style` & `/style-lab` | Both | `<StyleProvider />`, 10 built-in styles, `TYPOGRAPHY_FLOOR_1080P`, interactive `<StyleLabComposition />` |
+| `@make-pictures/remotion/audio` & `/audio/voices` | Both | `<VoiceoverTrack />`, `<SmartMusicBed />`, `<SoundCue />`, curated native PL/EN voice catalog (`eleven_v4`) |
+| `@make-pictures/remotion/director` | Both | `<ContinuousSceneFlow />`, `<SceneSubViewDissolve />`, `<ClippedSurfaceChrome />`, `computeSceneTimingFromVoiceover` |
+| `@make-pictures/remotion/kits/<2d-kit>` | Motion | `editorial-collage`, `vector-scene-2d`, `motion-diagrams-2d`, `kinetic-typography`, `data-storytelling`, `product-frames` *(zero `three`)* |
+| `@make-pictures/remotion/kits/<3d-kit>` | Motion | `paper-diorama-3d`, `isometric-3d`, `tactile-3d` + `/camera` (2D & 3D rigs, incl. `DirectorCamera3D`) & `/kinematics` (`disneyEase`, `auditSceneCollisions3D`) |
+| `@make-pictures/remotion/kits/cinema` | Cinema | `<CinemaSequence />`, `<CinemaShotPlate />`, `<DepthLayeredTitlePlate />`, `<NormalLitPlate />` (WebGL2 2K normal-map relighting), `<LightDustDissipation />`, `computeTwoPointLipSync` *(zero `three`)* |
+| `@make-pictures/remotion/elements` | Both | 7 standalone Remotion Elements (`@remotion/studio-protocol`) |
 
 ## Links
 
+- Full guide & examples: [github.com/make-pictures/make-pictures-studio](https://github.com/make-pictures/make-pictures-studio)
 - Website: [make.pictures](https://make.pictures)
-- Source & docs: [github.com/make-pictures/make-pictures-studio](https://github.com/make-pictures/make-pictures-studio)
-- Migration guide (v2 → v3): [MIGRATION-v3.md](https://github.com/make-pictures/make-pictures-studio/blob/main/docs/MIGRATION-v3.md)
-
-## License
-
-MIT © [make.pictures](https://make.pictures)
+- License: MIT

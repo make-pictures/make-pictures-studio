@@ -14,6 +14,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     name: Verify Build, Types, Tests & Hermetic npm Pack
@@ -65,6 +68,11 @@ jobs:
                 process.exit(1);
               }
             }
+            const cliDeps = JSON.parse(fs.readFileSync("packages/cli/package.json", "utf8")).dependencies || {};
+            if (cliDeps["@make-pictures/remotion"] !== `^${expected}`) {
+              console.error(`Dependency mismatch in packages/cli/package.json: expected ^${expected}, found ${cliDeps["@make-pictures/remotion"]}`);
+              process.exit(1);
+            }
             console.log(`All package versions match tag v${expected}`);
           ' "$TAG_VER"
 
@@ -115,6 +123,11 @@ jobs:
                 console.error(`Version mismatch in ${p}: expected ${expected}, found ${v}`);
                 process.exit(1);
               }
+            }
+            const cliDeps = JSON.parse(fs.readFileSync("packages/cli/package.json", "utf8")).dependencies || {};
+            if (cliDeps["@make-pictures/remotion"] !== `^${expected}`) {
+              console.error(`Dependency mismatch in packages/cli/package.json: expected ^${expected}, found ${cliDeps["@make-pictures/remotion"]}`);
+              process.exit(1);
             }
             console.log(`All package versions match tag v${expected}`);
           ' "$TAG_VER"

@@ -120,6 +120,35 @@ export async function runCinemaExportRemotionStage(
 
   const manifestShots: CinemaManifestShot[] = [];
 
+  // Auto-load computed two-point lip-sync timings from `cinema lipsync` when available
+  const lipSyncMap = new Map<string, { startFrom: number; playbackRate: number }>();
+  const lipSyncAuditPath = path.join(sceneOutDir, 'lipsync-audit.json');
+  if (fs.existsSync(lipSyncAuditPath)) {
+    try {
+      const parsedAudit = JSON.parse(fs.readFileSync(lipSyncAuditPath, 'utf8')) as {
+        shots?: Array<{
+          shotId?: string;
+          lipSync?: { startFrom?: number; playbackRate?: number };
+        }>;
+      };
+      for (const entry of parsedAudit.shots ?? []) {
+        if (
+          entry.shotId &&
+          entry.lipSync &&
+          typeof entry.lipSync.startFrom === 'number' &&
+          typeof entry.lipSync.playbackRate === 'number'
+        ) {
+          lipSyncMap.set(entry.shotId, {
+            startFrom: entry.lipSync.startFrom,
+            playbackRate: entry.lipSync.playbackRate,
+          });
+        }
+      }
+    } catch {
+      // Ignore malformed optional lipsync-audit.json
+    }
+  }
+
   for (const shot of scene.shots) {
     const srcVideo = path.join(
       shotsDir,
@@ -159,6 +188,7 @@ export async function runCinemaExportRemotionStage(
       `${shot.shotId}.mp4`
     );
 
+    const shotLipSync = lipSyncMap.get(shot.shotId);
     manifestShots.push({
       shotId: shot.shotId,
       ...(shot.title ? { title: shot.title } : {}),
@@ -166,6 +196,7 @@ export async function runCinemaExportRemotionStage(
       durationSec: Number(durationSec.toFixed(3)),
       durationInFrames,
       ...(useStab ? { muted: true } : {}),
+      ...(shotLipSync ? { lipSync: shotLipSync } : {}),
     });
   }
 

@@ -21,7 +21,6 @@
   "include": [
     "packages",
     "examples",
-    "productions",
     "src",
     "scripts",
     "remotion.config.ts"

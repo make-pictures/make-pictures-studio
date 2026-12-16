@@ -95,22 +95,31 @@ npx make-pictures style new neapolitan-chronicle --from=archival-chronicle
 
 ---
 
-## 6. Raster Asset Hygiene (`image`, `cutout`, `assets clean-scan|sheet`)
+## 6. Asset Hygiene — Track 1 (Offline, Zero Gemini) vs. Track 2 (Gemini Nano Banana 3)
 
-- **Style-Anchored AI Illustrations, Native RGBA & Layered SVGs (`npx make-pictures image`, Nano Banana 3):**
-  ```bash
-  npx make-pictures image "<subject>" --style=<styleId> --out=public/images/<slug>/hero.png [--aspect=16:9|1:1|4:1|...] [--size=1K|2K|4K|8K] [--transparent | --svg [--preview-out=<preview.png>]] [--refs=a.png,b.png] [--thinking=minimal|medium|high] [--mock]
-  ```
-  Calls `gemini-nano-banana-3` via Interactions API (`v1beta`, `Api-Revision: 2026-05-20`, Paid Tier `GEMINI_API_KEY`; `--mock` works offline), automatically prepends the style's `Base Style Anchor`, and enforces **strictly zero text, letters, numbers, or signage** inside rasters. Pass `--transparent` for native RGBA PNG cutouts (`<ImageCutout3D />`, `editorial-collage`), `--svg` (`task: "svg_layering"`) for editable multi-`<g>` vector SVGs (`vector-scene-2d`, `motion-diagrams-2d`), `--refs` for up to 14 reference images, and ultrawide ratios (`4:1`, `8:1`, `21:9`) for panoramic backdrops.
+### Track 1 — Motion (Offline Tools — ZERO `GEMINI_API_KEY` Required)
+Track 1 films are primarily **100% code-generated** (`kits-2d`, `kits-3d-and-kinematics`). Whenever the user supplies external photos, product PDFs, or archival scans, clean them completely offline:
 - **Safe RGBA Cutouts (`npx make-pictures cutout` — NEVER Global White Thresholding!):**
   - **NEVER** apply global brightness thresholding (`rgb > 245 => alpha = 0` or `colorkey=white`) — it punches holes inside silver/white enclosures and highlights.
-  - For PDFs and clean light-background photos, run offline `npx make-pictures cutout <source.pdf|photo.png> --out=public/images/<slug>/subject.png` (extracts native PDF `/SMask` RGBA streams first, else **Exterior Border Flood-Fill** with `detectInteriorAlphaHoles`).
-  - For complex backgrounds (editorial photography, hair, fur, foliage, glass), pass **`--ai [--subject="..."] [--size=2K]`** to use Nano Banana 3 Object Segmentation directly onto native RGBA PNG, automatically validated by the same `detectInteriorAlphaHoles` + `#0F172A`/`#1E293B` Dark Checkerboard QA PNG (always inspect via `read_file`).
-- **Archival Scans, Contact Sheets, Layer Decomposition & Dense Perception Maps (`assets`):**
+  - Run offline `npx make-pictures cutout <source.pdf|photo.png> --out=public/images/<slug>/subject.png` (extracts native PDF `/SMask` RGBA streams first, else **Exterior Border Flood-Fill** with `detectInteriorAlphaHoles` + `#0F172A`/`#1E293B` Dark Checkerboard QA PNG — always inspect via `read_file`).
+- **Archival Scan Cleanup & Contact Sheets (`assets clean-scan` / `assets sheet`):**
   ```bash
   npx make-pictures assets clean-scan raw/plate.png --out=public/images/<slug>/plate-clean.png
   npx make-pictures assets sheet public/images/<slug> --out=out/qa-assets-<slug>.png
+  ```
+  `clean-scan` removes dark scanner corners/borders via Exterior Perimeter Flood-Fill (protecting interior ink 100%). Inspect contact sheets with `read_file` and log external sources/licenses in `SOURCES.md`.
+
+### Track 2 — Cinema (Gemini Nano Banana 3 — Requires `GEMINI_API_KEY`)
+- **3-Proposal Style Gate:** Before generating characters, sets, or video, generate **3 distinct stylized 2K proposals** avoiding uncanny-valley realism and get explicit user approval on the master visual look.
+- **1:1 PIL Architectural Blueprints & Surgical Pixel-Locked Edits:** For exact instrument/scientific anatomy or measured 60 FPS overlays, draw a pixel-exact PIL blueprint guide first and pass `--refs=style_ref.png,blueprint_guide.png --thinking=high`. When refining only one band of an approved keyframe, feather-composite (`20–30 px` smoothstep) untouched regions so measured overlay coordinates keep `0.00 px` drift.
+- **Style-Anchored AI Illustrations, Native RGBA & Layered SVGs (`npx make-pictures image`):**
+  ```bash
+  npx make-pictures image "<subject>" --style=<styleId> --out=public/images/<slug>/hero.png [--aspect=16:9|1:1|4:1|...] [--size=1K|2K|4K|8K] [--transparent | --svg [--preview-out=<preview.png>]] [--refs=a.png,b.png] [--thinking=minimal|medium|high] [--mock]
+  ```
+  Calls `gemini-nano-banana-3` (`v1beta`, Paid Tier `GEMINI_API_KEY`; `--mock` works offline), prepends the style anchor, and enforces **strictly zero text, letters, numbers, or signage** inside rasters. Pass `--transparent` for native RGBA PNGs, `--svg` for editable multi-`<g>` SVGs, `--refs` for up to 14 refs, and `--ai` on `cutout` for complex backgrounds (hair, glass, foliage).
+- **Layer Decomposition & 2K Normal Maps (`assets decompose` / `assets maps`):**
+  ```bash
   npx make-pictures assets decompose public/images/<slug>/hero.png --out-dir=public/images/<slug>/layers [--layers=4] [--size=2K] [--mock]
   npx make-pictures assets maps public/images/<slug>/hero.png --out-dir=public/images/<slug>/maps [--types=depth,normals,instances] [--size=2K] [--mock]
   ```
-  `clean-scan` removes dark scanner corners/borders via Exterior Perimeter Flood-Fill (protecting interior ink 100%). `assets decompose` splits any flat image into 3–6 full-canvas PNG layers (`layer_0_bg.png` inpainted background + RGBA foreground layers + `layers.json` + dark-checkerboard QA sheet) ready for `<ParallaxPlate25D />`, `<DepthLayeredTitlePlate />`, or `<ImageCutout3D />`. `assets maps` generates lossless pixel-aligned `depth`, `normals`, and `instances` PNGs for `<DeformableSheet3D frontNormalMap={...} frontDisplacementMap={...} />` dynamic 3D relighting. Inspect contact sheets with `read_file` and log external sources/licenses in `SOURCES.md`.
+  `assets decompose` splits any flat image into Layer 0 inpainted background + RGBA foreground layers for `<DepthLayeredTitlePlate />` / `<ParallaxPlate25D />`. `assets maps --types=normals` generates lossless pixel-aligned 2K 3D surface normal maps for dynamic 60 FPS relighting with `<NormalLitPlate />` (`@make-pictures/remotion/kits/cinema`) or `<DeformableSheet3D />`.

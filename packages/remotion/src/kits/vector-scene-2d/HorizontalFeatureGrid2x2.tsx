@@ -112,7 +112,7 @@ export const HorizontalFeatureGrid2x2: React.FC<
                 fps,
                 config: getStyleSpringConfig(style, 'enter'),
               });
-        if (enter <= 0.001) return null;
+        const hiddenBeforeEnter = enter <= 0.001;
 
         const accent = item.accentColor ?? style.palette.accentPrimary;
         const glyphIdx = Math.floor(
@@ -132,7 +132,8 @@ export const HorizontalFeatureGrid2x2: React.FC<
               padding: bounds.isVertical ? '20px 26px' : '28px 32px',
               height: 'auto',
               boxSizing: 'border-box',
-              opacity: enter,
+              visibility: hiddenBeforeEnter ? 'hidden' : 'visible',
+              opacity: hiddenBeforeEnter ? 0 : enter,
               transform: `translateY(${translateY.toFixed(2)}px)`,
             })}
           >

@@ -7,7 +7,14 @@ import {
   getDefaultVoiceIdForLang,
 } from '@make-pictures/remotion/audio/voices';
 import { SCENES_KIT_IDS } from './new-production';
-import { resolveWorkspaceContext } from './workspace-paths';
+import {
+  loadMakePicturesConfig,
+  resolveWorkspaceContext,
+  saveMakePicturesTrack,
+  syncBundledSkillsToProject,
+  type ProductionTrack,
+} from './workspace-paths';
+import { isMissingGeminiApiKey } from '../utils/gemini-env';
 import {
   getNpmCommand,
   getNpxCommand,
@@ -42,6 +49,7 @@ export interface OnboardCommandOptions {
   dir?: string;
   step?: string;
   lang?: 'pl' | 'en';
+  track?: ProductionTrack;
   mode?: 'standalone' | 'saas';
   target?: string;
   extraArgs?: string[];
@@ -320,11 +328,12 @@ function getCommandRunners(
   options?: {
     preserveJsonFlag?: boolean;
     explicitLang?: 'pl' | 'en';
+    explicitTrack?: ProductionTrack;
     dir?: string;
     resumedSubdir?: string;
   }
 ): {
-  onboardCmd: (step: string) => string;
+  onboardCmd: (step: string, trackOverride?: ProductionTrack) => string;
   humanOnboardCmd: string;
   studioCmd: string;
   doctorCmd: string;
@@ -349,13 +358,15 @@ function getCommandRunners(
     : '';
 
   return {
-    onboardCmd: (step: string) => {
+    onboardCmd: (step: string, trackOverride?: ProductionTrack) => {
+      const activeTrack = trackOverride ?? options?.explicitTrack;
+      const trackFlag = activeTrack ? ` --track=${activeTrack}` : '';
       if (options?.resumedSubdir) {
-        return `npx -y @make-pictures/cli@latest onboard ${step}${cwdFlag}${dirFlag}${langFlag}${jsonSuffix}`;
+        return `npx -y @make-pictures/cli@latest onboard ${step}${cwdFlag}${dirFlag}${langFlag}${trackFlag}${jsonSuffix}`;
       }
       return hasOnboardScript && !dirRel
-        ? `npm run onboard -- ${step}${langFlag}${jsonSuffix}`
-        : `npx make-pictures onboard ${step}${dirFlag}${langFlag}${jsonSuffix}`;
+        ? `npm run onboard -- ${step}${langFlag}${trackFlag}${jsonSuffix}`
+        : `npx make-pictures onboard ${step}${dirFlag}${langFlag}${trackFlag}${jsonSuffix}`;
     },
     humanOnboardCmd:
       hasOnboardScript && !dirRel
@@ -450,6 +461,58 @@ function readApiKeyFromEnvLocal(envLocalPath: string): string | null {
     }
   }
   return null;
+}
+
+function readGeminiApiKeyFromEnvLocal(envLocalPath: string): string | null {
+  if (!fs.existsSync(envLocalPath)) return null;
+  const content = fs.readFileSync(envLocalPath, 'utf8');
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIdx = line.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = line.slice(0, eqIdx).trim();
+    const val = line
+      .slice(eqIdx + 1)
+      .trim()
+      .replace(/^['"]|['"]$/g, '');
+    if (key === 'GEMINI_API_KEY' && !isMissingGeminiApiKey(val)) {
+      return val;
+    }
+  }
+  return null;
+}
+
+function ensureGeminiKeyTemplateInEnvLocal(
+  rootDir: string,
+  envLocalPath: string
+): void {
+  ensureGitignore(rootDir);
+  if (!fs.existsSync(envLocalPath)) {
+    fs.writeFileSync(
+      envLocalPath,
+      'GEMINI_API_KEY=your_gemini_api_key_here\n',
+      { mode: 0o600 }
+    );
+    return;
+  }
+  const existing = fs.readFileSync(envLocalPath, 'utf8');
+  const hasLine = existing
+    .split(/\r?\n/)
+    .some((raw) => raw.trim().startsWith('GEMINI_API_KEY='));
+  if (!hasLine) {
+    const prefix = existing.length === 0 || existing.endsWith('\n') ? '' : '\n';
+    fs.writeFileSync(
+      envLocalPath,
+      `${existing}${prefix}GEMINI_API_KEY=your_gemini_api_key_here\n`,
+      { mode: 0o600 }
+    );
+    try {
+      fs.chmodSync(envLocalPath, 0o600);
+    } catch {
+      // Ignore chmod errors on non-POSIX filesystems
+    }
+  }
 }
 
 function ensureEnvLocalTemplate(
@@ -685,28 +748,29 @@ export async function runOnboardCommand(
   if (bootstrap.state !== 'ready') {
     const jsonSuffix = options.json ? ' --json' : '';
     const langFlag = `--lang=${lang}`;
+    const trackFlag = options.track ? ` --track=${options.track}` : '';
 
     if (!useJson) {
       writeLine('==============================================================');
-      writeLine(' 🎬 make.pictures v3 — Remotion Toolkit Onboarding');
+      writeLine(' 🎬 make.pictures — Two-Track Studio Onboarding (Motion & Cinema)');
       writeLine('==============================================================\n');
       if (bootstrap.state === 'empty_dir') {
         writeLine('📦 Empty directory detected — scaffold a native Remotion 4 project:');
         writeLine(`   npx -y create-make-pictures@latest . ${langFlag}`);
         writeLine('   npx remotion skills add');
-        writeLine('   npm run onboard');
+        writeLine(`   npm run onboard${trackFlag ? ` --${trackFlag}` : ''}`);
       } else if (bootstrap.state === 'existing_remotion') {
         writeLine(
           '📦 Existing Remotion project detected — add make.pictures in-place (preserves src/Root.tsx):'
         );
         writeLine('   npm install @make-pictures/remotion @make-pictures/cli');
-        writeLine(`   npx make-pictures init ${langFlag}`);
+        writeLine(`   npx make-pictures init ${langFlag}${trackFlag}`);
         writeLine('   npx remotion skills add');
-        writeLine(`   npx make-pictures onboard ${langFlag}`);
+        writeLine(`   npx make-pictures onboard ${langFlag}${trackFlag}`);
       } else if (bootstrap.state === 'existing_app') {
         writeLine('📦 Existing app detected — choose one:');
         writeLine(
-          `   • Inside this app (videos/): npx make-pictures init --dir=videos ${langFlag}`
+          `   • Inside this app (videos/): npx make-pictures init --dir=videos ${langFlag}${trackFlag}`
         );
         writeLine(
           `   • Separate folder (my-films/): npx -y create-make-pictures@latest my-films ${langFlag}`
@@ -716,7 +780,7 @@ export async function runOnboardCommand(
         writeLine(
           `   npx -y create-make-pictures@latest ${bootstrap.targetSubdir} ${langFlag}`
         );
-        writeLine(`   cd ${bootstrap.targetSubdir} && npm run onboard`);
+        writeLine(`   cd ${bootstrap.targetSubdir} && npm run onboard${trackFlag ? ` --${trackFlag}` : ''}`);
       }
       return;
     }
@@ -725,11 +789,12 @@ export async function runOnboardCommand(
       emit({
         next: 'run',
         say: isPl
-          ? 'Tworzę natywny projekt Remotion 4 + make.pictures v3 w tym folderze i instaluję skille w tandemie (`remotion-dev/skills` + make.pictures).'
-          : "I'll scaffold a native Remotion 4 + make.pictures v3 project in this folder and install tandem AI skills (`remotion-dev/skills` + make.pictures).",
-        run: `npx -y create-make-pictures@latest . ${langFlag} && npm run onboard -- init ${langFlag}${jsonSuffix}`,
+          ? 'Tworzę natywny projekt Remotion 4 + make.pictures w tym folderze i instaluję skille w tandemie (`remotion-dev/skills` + make.pictures).'
+          : "I'll scaffold a native Remotion 4 + make.pictures project in this folder and install tandem AI skills (`remotion-dev/skills` + make.pictures).",
+        run: `npx -y create-make-pictures@latest . ${langFlag} && npm run onboard -- init ${langFlag}${trackFlag}${jsonSuffix}`,
         details: {
           mode: 'empty_dir',
+          ...(options.track ? { track: options.track } : {}),
           remotion_skills_command: 'npx remotion skills add',
         },
       });
@@ -742,10 +807,11 @@ export async function runOnboardCommand(
         say: isPl
           ? 'Wykryłem istniejący projekt Remotion. Dodaję `@make-pictures/remotion` i `@make-pictures/cli` bezpośrednio w tym repozytorium (bez nadpisywania `src/Root.tsx`) oraz instaluję skille w tandemie (`npx remotion skills add`).'
           : 'I detected an existing Remotion repository. Adding `@make-pictures/remotion` and `@make-pictures/cli` in-place (preserving your `src/Root.tsx`) and syncing tandem skills (`npx remotion skills add`).',
-        run: `npm install @make-pictures/remotion@latest @make-pictures/cli@latest && npx make-pictures init ${langFlag} && npx make-pictures onboard init ${langFlag}${jsonSuffix}`,
+        run: `npm install @make-pictures/remotion@latest @make-pictures/cli@latest && npx make-pictures init ${langFlag}${trackFlag} && npx make-pictures onboard init ${langFlag}${trackFlag}${jsonSuffix}`,
         details: {
           mode: 'existing_remotion',
           preserves_root_tsx: true,
+          ...(options.track ? { track: options.track } : {}),
           remotion_skills_command: 'npx remotion skills add',
         },
       });
@@ -759,11 +825,12 @@ export async function runOnboardCommand(
       emit({
         next: 'run',
         say: isPl
-          ? `Tworzę nowy projekt Remotion 4 + make.pictures v3 w podfolderze \`${sub}/\` i instaluję skille AI w tandemie.`
-          : `I'll create a new Remotion 4 + make.pictures v3 project in \`${sub}/\` and install tandem AI skills.`,
-        run: `npx -y create-make-pictures@latest ${qSub} ${langFlag} && npx -y @make-pictures/cli@latest onboard init ${qCwdSub} ${langFlag}${jsonSuffix}`,
+          ? `Tworzę nowy projekt Remotion 4 + make.pictures w podfolderze \`${sub}/\` i instaluję skille AI w tandemie.`
+          : `I'll create a new Remotion 4 + make.pictures project in \`${sub}/\` and install tandem AI skills.`,
+        run: `npx -y create-make-pictures@latest ${qSub} ${langFlag} && npx -y @make-pictures/cli@latest onboard init ${qCwdSub} ${langFlag}${trackFlag}${jsonSuffix}`,
         details: {
           workspace_dir: sub,
+          ...(options.track ? { track: options.track } : {}),
           remotion_skills_command: 'npx remotion skills add',
         },
       });
@@ -791,12 +858,13 @@ export async function runOnboardCommand(
       emit({
         next: 'run',
         say: isPl
-          ? `Dodaję Remotion + make.pictures v3 w podfolderze \`${saasDir}/\` Twojej aplikacji i instaluję skille w tandemie.`
-          : `I'll add Remotion + make.pictures v3 inside \`${saasDir}/\` of your existing app and install tandem skills.`,
-        run: `npm install -D @make-pictures/remotion@latest @make-pictures/cli@latest remotion @remotion/cli @remotion/bundler @remotion/renderer @remotion/media-utils zod && npx make-pictures init ${qSaasDirFlag} ${langFlag} && npx make-pictures onboard init ${qSaasDirFlag} ${langFlag}${jsonSuffix}`,
+          ? `Dodaję Remotion + make.pictures w podfolderze \`${saasDir}/\` Twojej aplikacji i instaluję skille w tandemie.`
+          : `I'll add Remotion + make.pictures inside \`${saasDir}/\` of your existing app and install tandem skills.`,
+        run: `npm install -D @make-pictures/remotion@latest @make-pictures/cli@latest remotion @remotion/cli @remotion/bundler @remotion/renderer @remotion/media-utils zod && npx make-pictures init ${qSaasDirFlag} ${langFlag}${trackFlag} && npx make-pictures onboard init ${qSaasDirFlag} ${langFlag}${trackFlag}${jsonSuffix}`,
         details: {
           mode: 'saas',
           dir: saasDir,
+          ...(options.track ? { track: options.track } : {}),
           remotion_skills_command: 'npx remotion skills add',
         },
       });
@@ -807,20 +875,21 @@ export async function runOnboardCommand(
       emit({
         next: 'run',
         say: isPl
-          ? `Tworzę osobny projekt Remotion 4 + make.pictures v3 w podfolderze \`${standaloneTarget}/\`.`
-          : `I'll create a separate standalone Remotion 4 + make.pictures v3 project in \`${standaloneTarget}/\`.`,
-        run: `npx -y create-make-pictures@latest ${qStandaloneTarget} ${langFlag} && npx -y @make-pictures/cli@latest onboard init ${qStandaloneCwdFlag} ${langFlag}${jsonSuffix}`,
+          ? `Tworzę osobny projekt Remotion 4 + make.pictures w podfolderze \`${standaloneTarget}/\`.`
+          : `I'll create a separate standalone Remotion 4 + make.pictures project in \`${standaloneTarget}/\`.`,
+        run: `npx -y create-make-pictures@latest ${qStandaloneTarget} ${langFlag} && npx -y @make-pictures/cli@latest onboard init ${qStandaloneCwdFlag} ${langFlag}${trackFlag}${jsonSuffix}`,
         details: {
           mode: 'standalone',
           workspace_dir: standaloneTarget,
+          ...(options.track ? { track: options.track } : {}),
           remotion_skills_command: 'npx remotion skills add',
         },
       });
       return;
     }
 
-    const saasChoiceCmd = `npx -y @make-pictures/cli@latest onboard --mode=saas ${qSaasDirFlag} ${langFlag}${jsonSuffix}`;
-    const standaloneChoiceCmd = `npx -y @make-pictures/cli@latest onboard --mode=standalone ${qStandaloneTargetFlag} ${langFlag}${jsonSuffix}`;
+    const saasChoiceCmd = `npx -y @make-pictures/cli@latest onboard --mode=saas ${qSaasDirFlag} ${langFlag}${trackFlag}${jsonSuffix}`;
+    const standaloneChoiceCmd = `npx -y @make-pictures/cli@latest onboard --mode=standalone ${qStandaloneTargetFlag} ${langFlag}${trackFlag}${jsonSuffix}`;
 
     emit({
       next: 'ask_choice',
@@ -842,8 +911,51 @@ export async function runOnboardCommand(
   const rootDir = bootstrap.effectiveRootDir;
   const effectiveDir = bootstrap.effectiveDir;
   const resumedSubdir = bootstrap.resumedSubdir;
+  const studioDir = effectiveDir ? path.resolve(rootDir, effectiveDir) : rootDir;
   const envLocalPath = path.join(rootDir, '.env.local');
   const envExamplePath = path.join(rootDir, '.env.example');
+
+  let configuredTrack: ProductionTrack | undefined;
+  try {
+    configuredTrack = loadMakePicturesConfig(studioDir, rootDir).track;
+  } catch {
+    configuredTrack = undefined;
+  }
+  const resolvedTrack: ProductionTrack | undefined =
+    options.track ?? configuredTrack;
+  const normalizedStepForWrite = (options.step || 'init').toLowerCase();
+  const isReadOnlyStep =
+    normalizedStepForWrite === 'status' ||
+    (normalizedStepForWrite === 'check' && !options.track);
+  if (
+    options.track &&
+    options.track !== configuredTrack &&
+    normalizedStepForWrite !== 'status'
+  ) {
+    saveMakePicturesTrack(studioDir, options.track, lang);
+  }
+
+  // Backfill bundled AI skills & AGENTS.md if missing (e.g. after `create-make-pictures --no-install`)
+  if (
+    !isReadOnlyStep &&
+    (!fs.existsSync(path.join(rootDir, 'AGENTS.md')) ||
+      !fs.existsSync(path.join(rootDir, '.agents', 'skills')))
+  ) {
+    try {
+      syncBundledSkillsToProject(rootDir);
+    } catch {
+      // Non-fatal in minimal test workspaces
+    }
+  }
+
+  const resolveValidGeminiKey = (): string | null => {
+    const candidate =
+      readGeminiApiKeyFromEnvLocal(envLocalPath) ||
+      (!isMissingGeminiApiKey(env.GEMINI_API_KEY)
+        ? env.GEMINI_API_KEY?.trim() ?? null
+        : null);
+    return candidate && !isMissingGeminiApiKey(candidate) ? candidate : null;
+  };
 
   const {
     onboardCmd,
@@ -854,6 +966,7 @@ export async function runOnboardCommand(
   } = getCommandRunners(rootDir, {
     preserveJsonFlag: Boolean(options.json),
     explicitLang: options.lang,
+    explicitTrack: options.track,
     dir: effectiveDir,
     resumedSubdir,
   });
@@ -867,7 +980,7 @@ export async function runOnboardCommand(
     const forceReplace = extraArgs.includes('--replace');
 
     writeLine('==============================================================');
-    writeLine(' 🎬 make.pictures v3 — Remotion Toolkit Onboarding');
+    writeLine(' 🎬 make.pictures — Two-Track Studio Onboarding (Motion & Cinema)');
     writeLine('==============================================================\n');
 
     ensureGitignore(rootDir);
@@ -913,7 +1026,8 @@ export async function runOnboardCommand(
 
     const printReadySummary = (key: string): void => {
       ensureVoiceDefaultsInEnvLocal(rootDir, envLocalPath, lang);
-      const checkReply = elevenLabsRunner(rootDir, ['check']);
+      const fromEnvLocal = Boolean(readApiKeyFromEnvLocal(envLocalPath));
+      const checkReply = fromEnvLocal ? elevenLabsRunner(rootDir, ['check']) : null;
       if (
         checkReply &&
         (checkReply.next === 'fix' || checkReply.next === 'ask_user')
@@ -923,13 +1037,54 @@ export async function runOnboardCommand(
       }
 
       const keyLast4 = key.slice(-4);
+      if (fromEnvLocal && checkReply === null) {
+        writeLine(
+          `⚠️  ElevenLabs API key (...${keyLast4}) found in .env.local (could not verify online right now; run \`${doctorCmd}\` when online).`
+        );
+      } else {
+        writeLine(
+          `✅ ElevenLabs API key (...${keyLast4}) verified${fromEnvLocal ? ' in .env.local' : ' in environment'}!`
+        );
+      }
+
+      const geminiKey = resolveValidGeminiKey();
+      let cinemaMissingGemini = false;
+      if (resolvedTrack === 'cinema') {
+        if (geminiKey) {
+          writeLine(
+            `✅ Gemini API key (...${geminiKey.slice(-4)}) configured in .env.local! (Nano Banana 3 + Gemini Omni ready)`
+          );
+        } else {
+          cinemaMissingGemini = true;
+          ensureGeminiKeyTemplateInEnvLocal(rootDir, envLocalPath);
+          writeLine(
+            '\n⚠️  Track 2 (Cinema) still needs a Google AI Studio key (`GEMINI_API_KEY`).'
+          );
+          writeLine(
+            '   1. Create a key at https://aistudio.google.com/apikey'
+          );
+          writeLine(
+            '   2. Save it as `GEMINI_API_KEY=...` inside `.env.local`'
+          );
+          writeLine(`   3. Re-run \`${doctorCmd}\` to confirm both tracks are green.`);
+        }
+      }
+
+      writeLine('');
       writeLine(
-        `✅ ElevenLabs API key (...${keyLast4}) verified in .env.local!\n`
+        cinemaMissingGemini
+          ? '⏳ Track 1 (Motion) is ready now; add GEMINI_API_KEY above to finish Track 2 (Cinema):'
+          : `✨ make.pictures is ready${resolvedTrack ? ` (active track: ${resolvedTrack === 'cinema' ? 'Track 2 — Cinema' : 'Track 1 — Motion'})` : ''}!`
       );
-      writeLine('✨ make.pictures v3 is ready!');
       writeLine('   • Tandem AI skills:    npx remotion skills add');
-      writeLine(`   • Native preview:      ${studioCmd}  (Remotion Studio)`);
-      writeLine('   • New composition:     npx make-pictures new my-film');
+      writeLine(`   • Native preview:      ${studioCmd}  (Remotion Studio + StyleLab)`);
+      if (resolvedTrack === 'cinema') {
+        writeLine('   • Track 2 — Cinema:    npx make-pictures cinema init my-film');
+        writeLine('   • Track 1 — Motion:    npx make-pictures new my-film  (also available anytime)');
+      } else {
+        writeLine('   • Track 1 — Motion:    npx make-pictures new my-film');
+        writeLine('   • Track 2 — Cinema:    add GEMINI_API_KEY to unlock Nano Banana 3 + Omni anytime');
+      }
     };
 
     const existingKey = resolveValidKey();
@@ -1067,7 +1222,7 @@ export async function runOnboardCommand(
   const rules = [
     `Never open, print or cat .env.local; run \`${onboardCmd('check')}\` or \`${doctorCmd}\` to verify it.`,
     'Never ask for an API key in chat, and never accept one pasted there.',
-    'Never put the API key in code; tools read ELEVENLABS_API_KEY from .env.local.',
+    'Never put API keys in code; tools read ELEVENLABS_API_KEY (and GEMINI_API_KEY for Track 2 Cinema) from .env.local.',
     `Always read ${agentsMdRel} and ${skillsDirRel} alongside official \`remotion-dev/skills\` (\`npx remotion skills add\`) before writing or rendering any animation.`,
   ];
 
@@ -1102,16 +1257,67 @@ export async function runOnboardCommand(
     }
 
     const keyLast4 = key.slice(-4);
-    const finalInstruction = `Ensure tandem skills are installed (\`npx remotion skills add\` + \`${skillsDirRel}\`). Start native Remotion Studio (\`${studioLaunchCmd}\` or \`npx remotion studio\`) as a background/daemon process without blocking your turn. Read \`${agentsMdRel}\` and load relevant skills from \`${skillsDirRel}\` when building scenes. Do NOT synthesize demo voiceovers during setup so zero ElevenLabs credits are spent upfront. Tell the user \`say\` and end your turn to wait for their film idea.`;
+
+    if (resolvedTrack === 'cinema') {
+      const geminiKey = resolveValidGeminiKey();
+      if (!geminiKey) {
+        ensureGeminiKeyTemplateInEnvLocal(rootDir, envLocalPath);
+        emit({
+          next: 'ask_user',
+          say: isPl
+            ? `Klucz ElevenLabs (końcówka ${keyLast4}) działa! Ścieżka 2 (Cinema — Gemini Nano Banana 3 + Gemini Omni) wymaga jeszcze klucza z Google AI Studio. Wygeneruj klucz na https://aistudio.google.com/apikey i wklej go jako \`GEMINI_API_KEY=...\` w pliku \`.env.local\` (nie wklejaj klucza na czacie), a potem daj mi znać.`
+            : `ElevenLabs key (ending in ${keyLast4}) is verified! Track 2 (Cinema — Gemini Nano Banana 3 + Gemini Omni) also needs a Google AI Studio key. Create one at https://aistudio.google.com/apikey and save it as \`GEMINI_API_KEY=...\` in \`.env.local\` (never paste keys in chat), then tell me when you are ready.`,
+          run: onboardCmd('check', 'cinema'),
+          rules,
+          details: {
+            track: 'cinema',
+            env_file: '.env.local',
+            elevenlabs_key_last4: keyLast4,
+            missing_env_var: 'GEMINI_API_KEY',
+            google_ai_studio_url: 'https://aistudio.google.com/apikey',
+            switch_to_motion_command: onboardCmd('check', 'motion'),
+          },
+        });
+        return;
+      }
+
+      const geminiKeyLast4 = geminiKey.slice(-4);
+      const cinemaInstruction = `Ensure tandem skills are installed (\`npx remotion skills add\` + \`${skillsDirRel}\`). Read \`${agentsMdRel}\`, \`make-pictures-director\`, and \`cinema-storyboard-omni\` before creating assets. Guide the user step-by-step through Track 2 (Cinema): start with their story idea, then run the mandatory 3-proposal style gate in Nano Banana 3 before spending video credits. Do NOT synthesize demo voiceovers or video during setup. Tell the user \`say\` and end your turn to wait for their film idea.`;
+
+      emit({
+        next: 'ask_what_to_build',
+        instruction: cinemaInstruction,
+        say: isPl
+          ? `Środowisko make.pictures dla Ścieżki 2 (Cinema) jest gotowe! Klucz ElevenLabs (końcówka ${keyLast4}) i klucz Google AI Studio (końcówka ${geminiKeyLast4}) są zapisane w .env.local. Podgląd w Remotion Studio uruchomisz poleceniem \`${studioLaunchCmd}\` (w dowolnym momencie możesz też korzystać ze Ścieżki 1 — Motion). O czym ma być Twój film? Opowiedz krótko pomysł — poprowadzę Cię krok po kroku (najpierw scenariusz i 3 propozycje stylu z Nano Banana 3, zanim wydamy kredyty na wideo).`
+          : `make.pictures Track 2 (Cinema) is ready! Both your ElevenLabs key (ending in ${keyLast4}) and Google AI Studio key (ending in ${geminiKeyLast4}) are saved in .env.local. Native Remotion Studio runs via \`${studioLaunchCmd}\` (and Track 1 Motion is also available anytime). What film would you like to create? Share your idea and I will guide you step by step — starting with the brief and 3 visual style proposals before spending video credits.`,
+        rules,
+        details: {
+          track: 'cinema',
+          env_file: '.env.local',
+          key_last4: keyLast4,
+          gemini_key_last4: geminiKeyLast4,
+          workspace_dir: workspaceDirRel,
+          remotion_studio: true,
+          studio_command: studioLaunchCmd,
+          remotion_skills_command: 'npx remotion skills add',
+          next_command_hint: 'npx make-pictures cinema init <slug>',
+          docs: [agentsMdRel, skillsDirRel],
+        },
+      });
+      return;
+    }
+
+    const finalInstruction = `Ensure tandem skills are installed (\`npx remotion skills add\` + \`${skillsDirRel}\`). Start native Remotion Studio (\`${studioLaunchCmd}\` or \`npx remotion studio\`) as a background/daemon process without blocking your turn. Read \`${agentsMdRel}\` and load relevant skills from \`${skillsDirRel}\` when building scenes on Track 1 (Motion — 100% code-generated 2D/2.5D/3D + ElevenLabs, zero Gemini key required). Do NOT synthesize demo voiceovers during setup so zero ElevenLabs credits are spent upfront. Tell the user \`say\` and end your turn to wait for their film idea.`;
 
     emit({
       next: 'ask_what_to_build',
       instruction: finalInstruction,
       say: isPl
-        ? `Środowisko make.pictures v3 + Remotion jest gotowe! Klucz ElevenLabs (końcówka ${keyLast4}) został zapisany w .env.local, a natywne Remotion Studio (z wbudowaną kompozycją StyleLab i inspektorem Zod) możesz uruchomić poleceniem \`${studioLaunchCmd}\`. Jaki film chcesz stworzyć? Opisz krótko temat, klimat plastyczny i opcjonalnie czy wolisz format poziomy 16:9 czy pionowy Short 9:16.`
-        : `make.pictures v3 + Remotion is ready! Your ElevenLabs API key (ending in ${keyLast4}) is saved in .env.local, and native Remotion Studio (with the built-in StyleLab composition and Zod Props Inspector) runs via \`${studioLaunchCmd}\`. What film would you like to create? Describe the topic, visual mood/style, and optionally 16:9 landscape or 9:16 vertical.`,
+        ? `Środowisko make.pictures (Ścieżka 1 — Motion: grafika kodem + ElevenLabs) jest gotowe! Klucz ElevenLabs (końcówka ${keyLast4}) został zapisany w .env.local, a natywne Remotion Studio (z wbudowaną kompozycją StyleLab) uruchomisz poleceniem \`${studioLaunchCmd}\`. Jeśli kiedyś zechcesz dodać Ścieżkę 2 (Cinema), wystarczy dopisać \`GEMINI_API_KEY\`. Jaki film chcesz stworzyć? Opisz krótko temat, klimat plastyczny i czy wolisz format poziomy 16:9 czy pionowy Short 9:16.`
+        : `make.pictures (Track 1 — Motion: code-generated visuals + ElevenLabs) is ready! Your ElevenLabs API key (ending in ${keyLast4}) is saved in .env.local, and native Remotion Studio (with the built-in StyleLab composition) runs via \`${studioLaunchCmd}\`. You can also unlock Track 2 (Cinema) anytime by adding \`GEMINI_API_KEY\`. What film would you like to create? Describe the topic, visual mood/style, and whether you prefer 16:9 landscape or 9:16 vertical.`,
       rules,
       details: {
+        track: resolvedTrack ?? 'motion',
         env_file: '.env.local',
         key_last4: keyLast4,
         workspace_dir: workspaceDirRel,
@@ -1136,8 +1342,8 @@ export async function runOnboardCommand(
       emit({
         next: 'run',
         say: isPl
-          ? 'Instaluję zależności Remotion 4 i make.pictures v3.'
-          : "First, I'll install the Remotion 4 and make.pictures v3 dependencies.",
+          ? 'Instaluję zależności Remotion 4 i make.pictures.'
+          : "First, I'll install the Remotion 4 and make.pictures dependencies.",
         run: `${installPrefix} && ${onboardCmd('init')}`,
         rules,
       });
@@ -1152,6 +1358,25 @@ export async function runOnboardCommand(
           : 'FFmpeg is required for audio duration detection, loudness mastering (-14 LUFS), and 60 FPS video rendering. Please install FFmpeg (e.g. `brew install ffmpeg` on macOS, `sudo apt install ffmpeg` on Ubuntu/Debian, or `winget install Gyan.FFmpeg` on Windows).',
         run: onboardCmd('init'),
         rules,
+      });
+      return;
+    }
+
+    if (!resolvedTrack) {
+      emit({
+        next: 'ask_choice',
+        instruction:
+          'Ask the user which production track they want to start with (`say`), wait for their choice, and run `details.choices.motion` or `details.choices.cinema`. Mention they can switch or use both tracks anytime.',
+        say: isPl
+          ? 'Którą ścieżką produkcji chcesz zacząć? (Zawsze możesz później przełączyć się lub używać obu!)\n1. **Motion** — grafika 2D/2.5D/3D generowana kodem w Remotion + głos/muzyka ElevenLabs *(wymaga tylko klucza ElevenLabs)*\n2. **Cinema** — postacie i sceny Gemini Nano Banana 3 + wideo Gemini Omni + głos ElevenLabs + opcjonalne światło/nakładki 60 FPS *(wymaga klucza ElevenLabs + klucza Google AI Studio)*'
+          : 'Which production track would you like to start with? (You can switch or use both anytime!)\n1. **Motion** — code-generated 2D/2.5D/3D graphics in Remotion + ElevenLabs voice/music *(requires only an ElevenLabs API key)*\n2. **Cinema** — Gemini Nano Banana 3 characters & sets + Gemini Omni video + ElevenLabs voice + optional 60 FPS light/overlays *(requires ElevenLabs + Google AI Studio API keys)*',
+        rules,
+        details: {
+          choices: {
+            motion: onboardCmd('init', 'motion'),
+            cinema: onboardCmd('init', 'cinema'),
+          },
+        },
       });
       return;
     }
@@ -1174,11 +1399,12 @@ export async function runOnboardCommand(
     emit({
       next: 'run',
       say: isPl
-        ? 'Teraz (opcjonalnie) połączę ElevenLabs w Twojej przeglądarce. Zaloguj się i kliknij Authorize — klucz API zapisze się bezpośrednio w `.env.local` bez pojawiania się na czacie (możesz też pracować całkowicie offline z flagą `--mock`).'
-        : "Next, I'll optionally open the ElevenLabs approval page in your browser. Sign in and click Authorize — your API key will be saved directly to `.env.local` without ever appearing in chat (or you can work offline with `--mock`).",
-      run: onboardCmd('connect'),
+        ? 'Teraz połączę ElevenLabs w Twojej przeglądarce (wymagane dla obu ścieżek — albo pracuj offline z `--mock`). Zaloguj się i kliknij Authorize — klucz API zapisze się bezpośrednio w `.env.local` bez pojawiania się na czacie.'
+        : "Next, I'll open the ElevenLabs approval page in your browser (used by both tracks — or work offline with `--mock`). Sign in and click Authorize — your API key will be saved directly to `.env.local` without ever appearing in chat.",
+      run: onboardCmd('connect', resolvedTrack),
       rules,
       details: {
+        track: resolvedTrack,
         env_file: '.env.local',
         optional: true,
         remotion_skills_command: 'npx remotion skills add',

@@ -777,7 +777,7 @@ async function processSceneVoiceover(params: {
     });
 
     const audioBuffer = Buffer.from(result.audioBase64, 'base64');
-    const rawMp3Path = `${mp3Path}.raw.mp3`;
+    const rawMp3Path = `${mp3Path}.${process.pid}.raw.mp3`;
     fs.writeFileSync(rawMp3Path, audioBuffer);
 
     try {
@@ -827,7 +827,7 @@ async function processSceneVoiceover(params: {
       provider: 'elevenlabs',
       fps,
       durationInSeconds: Number(
-        Math.max(fallbackDurationSec, speechEnd + 0.25).toFixed(2)
+        (speechEnd > 0 ? speechEnd + 0.25 : fallbackDurationSec).toFixed(2)
       ),
       audioFile,
       generatedAt: new Date().toISOString(),
@@ -858,7 +858,7 @@ async function processSceneVoiceover(params: {
     });
 
     const audioBuffer = Buffer.from(result.audioBase64, 'base64');
-    const rawMp3Path = `${mp3Path}.raw.mp3`;
+    const rawMp3Path = `${mp3Path}.${process.pid}.raw.mp3`;
     fs.writeFileSync(rawMp3Path, audioBuffer);
 
     try {
@@ -886,7 +886,7 @@ async function processSceneVoiceover(params: {
           .words;
 
     const lastWordEnd =
-      words.length > 0 ? words[words.length - 1].end : fallbackDurationSec;
+      alignment && words.length > 0 ? words[words.length - 1].end : 0;
 
     const payload: SceneVoiceoverData = {
       sceneId: scene.id,
@@ -897,7 +897,7 @@ async function processSceneVoiceover(params: {
       provider: 'elevenlabs',
       fps,
       durationInSeconds: Number(
-        Math.max(fallbackDurationSec, lastWordEnd + 0.25).toFixed(2)
+        (lastWordEnd > 0 ? lastWordEnd + 0.25 : fallbackDurationSec).toFixed(2)
       ),
       audioFile,
       generatedAt: new Date().toISOString(),
@@ -1273,12 +1273,24 @@ async function processAudioManifest(params: {
   console.log(`\n🎬 Audio Manifest: "${effectiveSlug}" (${relManifest})`);
 
   const fps = manifest.fps || 60;
-  const hasExplicitEnvVoice = Boolean(process.env.ELEVENLABS_VOICE_ID?.trim());
+  const rawEnvVoice = process.env.ELEVENLABS_VOICE_ID?.trim() || '';
+  const isPolishManifest = manifest.lang?.toLowerCase().startsWith('pl');
+  const envVoiceIsEnglishPremade =
+    Boolean(rawEnvVoice) &&
+    [
+      'TX3LPaxmHKxFdv7VOQHJ', // Liam
+      'EXAVITQu4vr4xnSDxMaL', // Sarah
+      'nPczCjzI2devNBz1zQrb', // Brian
+      'JBFqnCBsd6RMkjVDRZzb', // George
+      'onwK4e9ZLuTAKqWW03F9', // Daniel
+      'pNInz6obpgDQGcFmaJgB', // Adam
+      'N2lVS1w4EtoT3dr4eOWO', // Callum
+      'pqHfZKP75CvOlQylNhV4', // Bill
+    ].includes(rawEnvVoice);
+  const useEnvVoice = Boolean(rawEnvVoice) && !(isPolishManifest && envVoiceIsEnglishPremade);
   const defaultManifestVoiceId =
     manifest.voiceId?.trim() ||
-    (hasExplicitEnvVoice
-      ? defaultVoiceId
-      : getDefaultVoiceIdForLang(manifest.lang));
+    (useEnvVoice ? defaultVoiceId : getDefaultVoiceIdForLang(manifest.lang));
   const manifestModelId = manifest.modelId?.trim() || modelId;
   const manifestLanguageCode =
     manifest.languageCode?.trim() || manifest.lang?.trim() || undefined;
@@ -1520,13 +1532,21 @@ export async function runMusicShortcutCommand(params: {
       manifest.id?.trim() || target.slug,
       'manifest.id'
     );
-    const spec: MusicScoreSpec = manifest.score ?? {
+    const baseScore: MusicScoreSpec = manifest.score ?? {
       id: assertSafeIdSegment(params.id || 'main-score', 'score.id'),
       mode: params.mode ?? 'prompt',
       prompt: params.prompt,
       moodPreset: params.moodPreset ?? 'ambient-tech',
       durationSeconds: params.durationSeconds ?? 16,
       forceInstrumental: true,
+    };
+    const spec: MusicScoreSpec = {
+      ...baseScore,
+      ...(params.id ? { id: assertSafeIdSegment(params.id, 'score.id') } : {}),
+      ...(params.mode ? { mode: params.mode } : {}),
+      ...(params.prompt ? { prompt: params.prompt } : {}),
+      ...(params.moodPreset ? { moodPreset: params.moodPreset } : {}),
+      ...(params.durationSeconds ? { durationSeconds: params.durationSeconds } : {}),
     };
     await generateMusicScore(spec, {
       outputDir: path.resolve(studioDir, config.publicDir, 'audio', slug, 'music'),

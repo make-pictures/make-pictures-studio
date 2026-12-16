@@ -1305,11 +1305,11 @@ test('runDoctorCommand reports Cinema Studio GEMINI_API_KEY and uv diagnostics w
 
     // 1. Without GEMINI_API_KEY -> warn (non-blocking) + uv check
     const missingOutput = await captureDoctorOutput();
-    assert.match(missingOutput, /Gemini API Key \(Cinema Studio\)/);
+    assert.match(missingOutput, /Gemini API Key \(Track 2 Cinema\)/);
     assert.match(missingOutput, /--mock and --dry-run work without it/);
     assert.match(missingOutput, /uv Python Runner \(Cinema Stabilizer v4\)/);
     if (hasUvBinary()) {
-      assert.match(missingOutput, /OpenCV 6-DOF \+ Ghost-Free Freeze \+ DIS MC-DeBoil stabilizer enabled/);
+      assert.match(missingOutput, /OpenCV 6-DOF \+ Ghost-Free Freeze \+ DIS MC-DeBoil \+ Polygonal Locks enabled/);
     } else {
       assert.match(missingOutput, /FFmpeg fallback/);
     }
@@ -1325,7 +1325,7 @@ test('runDoctorCommand reports Cinema Studio GEMINI_API_KEY and uv diagnostics w
     delete process.env.ELEVENLABS_API_KEY;
 
     const configuredOutput = await captureDoctorOutput();
-    assert.match(configuredOutput, /✅\s+Gemini API Key \(Cinema Studio\)/);
+    assert.match(configuredOutput, /✅\s+Gemini API Key \(Track 2 Cinema\)/);
     assert.match(configuredOutput, /uv Python Runner \(Cinema Stabilizer v4\)/);
     assert.ok(
       !configuredOutput.includes(secretValue),

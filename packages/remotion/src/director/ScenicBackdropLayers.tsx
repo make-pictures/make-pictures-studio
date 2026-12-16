@@ -217,7 +217,8 @@ export const ScenicBackdropLayers: React.FC<ScenicBackdropLayersProps> = ({
     const farBaseY = isVertical ? height * 0.77 : height * 0.72;
     const midBaseY = isVertical ? height * 0.83 : height * 0.8;
     const nearBaseY = isVertical ? height * 0.89 : height * 0.87;
-    const cloudShiftA = ((frame * 0.22 + layoutTokens.cloudOffsetA) % (width * 0.28)) - width * 0.08;
+    const cloudShiftA =
+      Math.sin(frame * 0.0055 + layoutTokens.cloudOffsetA * 0.01) * (width * 0.035);
     const cloudShiftB = Math.sin(frame * 0.007) * 22;
 
     return (

@@ -1,30 +1,26 @@
 ---
-description: Core 60 FPS Video-as-Code, Remotion 4 & AI Cinema production rules for make.pictures
+description: Two-Track 60 FPS Video Production (Motion & Cinema) rules for Remotion 4 + make.pictures
 globs: "**/*"
 alwaysApply: true
 ---
 
 # make.pictures — Cursor Agent Rules
 
-Always read and follow [`AGENTS.md`](../../AGENTS.md) and the 6 canonical skills in [`skills/`](../../skills/) (alongside `remotion-dev/skills` for base Remotion APIs) when creating or editing animations or AI Cinema films in this repository.
+Always read and follow [`AGENTS.md`](../../AGENTS.md) and the 6 canonical skills in [`skills/`](../../skills/) (alongside `remotion-dev/skills` for base Remotion APIs) when creating or editing films in this repository.
 
-## Key Engineering & Director Contracts
+## Two Clear Production Tracks
 
-1. **Native Remotion Studio (`src/Root.tsx` + Zod Schemas + `audio.json`):**
-   - Register every composition directly as `<Composition schema={...} defaultProps={...} />` in `src/Root.tsx` (including `StyleLab` from `@make-pictures/remotion/style-lab`) and preview live at 60 FPS in `npx remotion studio` (or `npx make-pictures studio`).
-   - Import runtime primitives and kits from `@make-pictures/remotion/*` subpath exports (keep root `.`, `./kinematics`, `./kits/cinema`, and all 2D kits free of `three` imports).
-   - Store per-film voiceover, dialogue (`dialogueInputs`), music, and SFX specs in `audio.json` and generate assets via `npx make-pictures audio <slug>` (outputs `public/audio/<slug>/*.mp3` + `generated/audio-manifest.ts`). Use optional `make-pictures.json` for custom workspace paths.
+1. **Track 1 — Motion (`ELEVENLABS_API_KEY` only, or `--mock`):**
+   - 100% code-generated `2D / 2.5D / 3D` compositions in Remotion (`@make-pictures/remotion/kits/*`), registered in `src/Root.tsx` and previewed live in `npx remotion studio`.
+   - Keep root `.`, `./kinematics`, `./kits/cinema`, and all 2D kits free of `three` imports.
+   - Never suggest Gemini-only tools (`image`, `assets decompose/maps`, `cinema`) unless the user switches to Track 2.
 
-2. **AI Cinema Pipeline (`npx make-pictures cinema` + `@make-pictures/remotion/kits/cinema`):**
-   - Follow `skills/cinema-storyboard-omni/SKILL.md`: Cast Bible (`previous_interaction_id`), 360° Set Bible + deterministic optical crops (`cropFrom`), Stage A Keyframes (`<= 14` refs, `skipSetTopology`, `startFromKeyframe`, clean `endRefs`), Stage B Omni 1.2 (`<= 6` img, Shot-Reverse-Shot with timecoded dialogue, zero `<FIRST_FRAME>` tags), Stabilizer v4, A2 `-14 LUFS`, `review.html`, and `cinema export-remotion`.
+2. **Track 2 — Cinema (`ELEVENLABS_API_KEY` + `GEMINI_API_KEY` from Google AI Studio):**
+   - Follow `skills/cinema-storyboard-omni/SKILL.md`: 3-Proposal Style Gate (no uncanny-valley realism; zero `fal.ai`), 1:1 PIL architectural blueprints + surgical pixel-locked edits, true 3-Camera `35°` studio (`Wide ↔ 35° MCU A ↔ 35° MCU B`, zero axial zoom jumps or double-exposure cross-dissolves), Omni 1.2 `SPEAKER LOCK`, Stabilizer v4 (`lockPolygons` + foreground hand occlusion protection, pure `24p` without `minterpolate`), `computeTwoPointLipSync` + `npx make-pictures cinema lipsync --points=8` + L-cuts, and 60 FPS finishing with `<NormalLitPlate />` & `<LightDustDissipation />`.
 
-3. **Vertical `9:16` (`1080×1920`) Golden Safe Box & Typography (`>= 18 px`):**
-   - Never shrink a `16:9` layout into `9:16`; build a dedicated vertical layout.
-   - Keep all essential titles, cards, and details inside **`x ∈ [40, 910]`, `y ∈ [220, 1380]`** to avoid YouTube Shorts / Reels / TikTok UI dead zones (`y < 220`, `y > 1440`, and `x > 910` for `y > 900`).
-   - Enforce `TYPOGRAPHY_FLOOR_1080P` (`>= 18 px`), `boxSizing: 'border-box'`, and `>= 60%` visual canvas area.
+## Hand-Holding, Editorial & Quality Invariants
 
-4. **Determinism, 3D Safety & Mandatory QA Gate:**
-   - Never use `Math.random()`; use `createSeededRandom(seed)` from `@make-pictures/remotion/utils`.
-   - Keep `frame = 0` clean (`bgCanvas` RGB variance `0.00`, entrance springs starting from `frame - 2`).
-   - Pass `cacheDeps={[...]}` to `PaperCutout3D` whenever `draw(ctx)` references props or closure variables so WebGL textures rebuild deterministically; audit 3D clearances with `auditSceneCollisions3D` from `@make-pictures/remotion/kinematics`.
-   - Before final delivery, verify generated `public/audio/<slug>/*.mp3` files, run `npx make-pictures qa <CompositionId>` (`--grid=auto`) and inspect `out/qa-<CompositionId>.png`, run `npm run typecheck`, and render via `npx make-pictures render <CompositionId>` (`-14 LUFS`).
+- Always tell the user what stage/gate they are on and get explicit approval before spending API credits.
+- Respect the viewer: no patronizing hooks, no *"put on headphones"*, no stiff metaphors; open warmly before audio demos; verify scientific & anatomical accuracy before final render.
+- Keep `frame = 0` clean (`bgCanvas` RGB variance `0.00`, entrance springs from `frame - 2`), use `createSeededRandom(seed)`, `<Img>` from `'remotion'`, `TYPOGRAPHY_FLOOR_1080P` (`>= 18 px`), and `9:16` Golden Safe Box `x ∈ [40, 910], y ∈ [220, 1380]`.
+- Before delivery: audition `.mp3` files, run `auditSceneCollisions3D` (3D) or `cinema lipsync` (Cinema), run `npx make-pictures qa <CompositionId>` and inspect `out/qa-<CompositionId>.png`, run `npm run typecheck`, render via `npx make-pictures render <CompositionId>` (`-14 LUFS`), and audition the final `.mp4`.

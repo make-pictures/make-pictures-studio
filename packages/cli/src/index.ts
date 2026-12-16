@@ -41,6 +41,7 @@ import {
   runStylesListCommand,
 } from './commands/styles';
 import { runVoicesCommand } from './commands/voices';
+import type { ProductionTrack } from './commands/workspace-paths';
 import { runCinemaCommand } from './cinema';
 
 interface ParsedArgs {
@@ -148,9 +149,26 @@ function loadEnvFiles(cwd?: string): void {
   dotenv.config({ path: path.join(baseDir, '.env') });
 }
 
+function parseTrackFlag(
+  flags: Record<string, string | boolean>
+): ProductionTrack | undefined {
+  const raw = getStringFlag(flags, 'track')?.toLowerCase();
+  if (raw === undefined) return undefined;
+  if (raw !== 'motion' && raw !== 'cinema') {
+    throw new Error(
+      `Invalid --track value "${raw}". Expected "motion" or "cinema".`
+    );
+  }
+  return raw;
+}
+
 function printHelp(): void {
   console.log(`
-make.pictures — Production & Audio/QA/Cinema Toolkit CLI for Remotion (@make-pictures/cli)
+make.pictures — Two-Track Video Production CLI for Remotion (@make-pictures/cli)
+
+Two Clear Production Tracks:
+  Track 1 — Motion  Code-generated 2D/2.5D/3D + ElevenLabs (requires ELEVENLABS_API_KEY only)
+  Track 2 — Cinema  Gemini Nano Banana 3 + Gemini Omni 1.2 + ElevenLabs (+ optional 60 FPS Remotion overlays & 2K normal-map relighting; requires ELEVENLABS_API_KEY + GEMINI_API_KEY)
 
 Usage:
   make-pictures <command> [options]
@@ -160,69 +178,57 @@ Global Workspace Options (optional make-pictures.json overrides defaults):
   --dir=<subdir>    Remotion subdirectory inside an existing app (e.g. --dir=videos)
   --entry=<path>    Explicit Remotion registerRoot entry file (default: src/index.ts)
 
-Commands:
+Setup & Preview (Both Tracks):
+  onboard [init|connect|wait|check|status] [--track=motion|cinema] [--lang=pl|en] [--mode=standalone|saas] [--target=<dir>] [--dir=<subdir>] [--json|--human] [--no-browser]
+      Guided onboarding: choose Motion or Cinema, sync AI skills, and connect API keys safely
+  doctor [--setup] [--dir=<subdir>]
+      Verify Node.js, FFmpeg, Track 1 (Motion) & Track 2 (Cinema) readiness, and Remotion
+  init [--track=motion|cinema] [--dir=videos] [--space=2d|2.5d|3d] [--kit=vector-scene-2d] [--style=minimal-product] [--lang=en|pl] [--force]
+      Add @make-pictures/remotion & tandem AI skills to an existing repo without touching src/Root.tsx
   studio [--port=3000] [--host=127.0.0.1] [--entry=<path>] [--dir=<subdir>]
       Launch native Remotion Studio (\`remotion studio <entryPoint>\`)
 
-  init [--dir=videos] [--space=2d|2.5d|3d] [--kit=vector-scene-2d] [--style=minimal-product] [--lang=en|pl] [--force]
-      Add @make-pictures/remotion, tandem AI skills, and optional starter composition to an existing repo
-
-  onboard [init|connect|wait|check|status] [--lang=pl|en] [--mode=standalone|saas] [--target=<dir>] [--dir=<subdir>] [--json|--human] [--no-browser]
-      3-mode Remotion-first onboarding (empty dir, existing Remotion repo, or existing app)
-
-  doctor [--setup] [--dir=<subdir>]
-      Verify Node.js, FFmpeg, ElevenLabs connectivity, audio.json manifests, and Remotion
-
+Track 1 — Motion (Code 2D/2.5D/3D + ElevenLabs):
+  new <slug> [--space=2d|2.5d|3d] [--kit=...] [--style=minimal-product] [--voice=<voiceId>] [--lang=en|pl] [--dir=<subdir>]
+      Scaffold src/videos/<slug>/ (audio.json, <CompId>.tsx, index.ts) and register <Composition> in src/Root.tsx
   styles [--space=2d|2.5d|3d] [--json] [--dir=<subdir>]
-      List all 10 built-in Art Direction styles, custom styles/*.style.json, and 7 starter scaffold kits (10 runtime visual kits)
-
+      List all 10 built-in Art Direction styles and custom styles/*.style.json
   style new <slug> [--from=minimal-product] [--force] [--dir=<subdir>]
       Create a reusable custom Art Direction preset in styles/<slug>.style.json
+  cutout <source.pdf|photo.png> --out=<file.png> [--ai [--subject="..."] [--size=2K] [--mock]] [--dir=<subdir>]
+      Extract lossless PDF /SMask or Exterior Border Flood-Fill cutout + dark checkerboard QA PNG (--ai uses Gemini)
+  assets clean-scan <input> --out=<file.png> [--dir=<subdir>]
+      Remove dark scanner borders from archival scans offline
+  assets sheet <dir> [--out=<dir>/_qa-assets-contact-sheet.png] [--dir=<subdir>]
+      Build dark-checkerboard QA contact-sheet PNG for visual inspection
 
-  new <slug> [--space=2d|2.5d|3d] [--kit=vector-scene-2d|editorial-collage|kinetic-typography|data-storytelling|motion-diagrams-2d|paper-diorama-3d|isometric-3d] [--style=minimal-product] [--voice=<voiceId>] [--lang=en|pl] [--dir=<subdir>]
-      Scaffold src/videos/<slug>/ (audio.json, <CompId>.tsx, index.ts) and register <Composition> in src/Root.tsx
-
+Audio (ElevenLabs — Used by Both Tracks):
   audio [slug] [--manifest=<path>] [--mock] [--force] [--dir=<subdir>]
-      Generate ElevenLabs TTS / Text-to-Dialogue / Music / SFX into public/audio/<slug>/ + generated/audio-manifest.ts
+      Generate ElevenLabs eleven_v4 TTS / Text-to-Dialogue / Music / SFX + generated/audio-manifest.ts
+  voices [--lang=pl|en|all] [--gender=female|male] [--query="..."] [--audition="..." --voice=<voiceId>]
+      Discover language-native ElevenLabs voices or audition 1 short sentence
+  music [prompt] [--production=<slug>] [--mood=ambient-tech] [--duration=16] [--mock] [--dir=<subdir>]
+      Generate or refresh background score track
+  sfx [prompt] [--production=<slug>] [--id=whoosh] [--preset=whoosh] [--mock] [--dir=<subdir>]
+      Generate or refresh Foley / SFX asset
 
-  voices [--lang=pl|en|all] [--gender=female|male] [--query="..."] [--mine] [--limit=12] [--json] [--audition="Sample text" --voice=<voiceId> [--model=<modelId>] [--out=<file.mp3>]]
-      Discover native ElevenLabs voices or audition 1 short sentence
+Track 2 — Cinema (Nano Banana 3 + Gemini Omni 1.2 + ElevenLabs):
+  cinema <init|cast|set|keyframes|render|lipsync|audio|export-remotion> <slug> [options]
+      Declarative AI Cinema pipeline: Cast & 360° Set Bibles, 2K–8K Nano Banana 3 keyframes, Omni 1.2 video, Stabilizer v4, two-point lip-sync & mouth audit, -14 LUFS audio, and Remotion export
+  image "<prompt>" --out=<file.png|file.svg> [--style=<styleId>] [--aspect=16:9|9:16|...] [--size=1K|2K|4K|8K] [--transparent|--svg] [--refs=a.png,b.png] [--mock]
+      Generate style-anchored illustration, native RGBA cutout, or layered SVG via Gemini Nano Banana 3
+  assets decompose <input> --out-dir=<dir> [--layers=4] [--size=2K] [--mock]
+      Split an image into Layer 0 inpainted background + RGBA foreground layers via Nano Banana 3
+  assets maps <input> --out-dir=<dir> [--types=depth,normals,instances] [--size=2K] [--mock]
+      Generate pixel-aligned 2K depth, 3D surface normals, and instance maps for 60 FPS relighting
 
-  music [prompt] [--production=<slug>] [--mood=ambient-tech] [--duration=16] [--mock] [--force] [--dir=<subdir>]
-      Generate or refresh background score track for a video slug or standalone music library
-
-  sfx [prompt] [--production=<slug>] [--id=whoosh] [--preset=whoosh] [--duration=<sec>] [--loop] [--mock] [--force] [--dir=<subdir>]
-      Generate or refresh Foley / SFX asset for a video slug or standalone SFX library
-
-  qa <CompositionId> [--grid=auto|4x3] [--audio=<path>] [--out=out/qa-<id>.png] [--duration=<frames>] [--allow-fast-cuts] [--gl-angle] [--dir=<subdir>]
+QA, Render & Elements (Both Tracks):
+  qa <CompositionId> [--grid=auto|4x3] [--audio=<path>] [--out=out/qa-<id>.png] [--allow-fast-cuts] [--gl-angle]
       Run native Remotion selectComposition + Hard Director QA Gate + Contact-Sheet PNG
-
-  render <CompositionId> [outPath] [--no-master] [--props=<jsonOrFile>] [--gl-angle] [--dir=<subdir>]
+  render <CompositionId> [outPath] [--no-master] [--props=<jsonOrFile>] [--gl-angle]
       Render 60 FPS MP4 (auto --gl=angle for 3D) + master loudness to -14 LUFS
-
   elements build [--out=dist/elements] [--base-url=https://make.pictures/elements]
       Build Remotion Elements payloads (@remotion/studio-protocol) for all 7 flagship components
-
-  image "<prompt>" --out=<file.png|file.svg> [--style=<styleId>] [--aspect=1:1|16:9|9:16|4:1|...] [--size=1K|2K|4K|8K] [--transparent | --svg [--preview-out=<preview.png>]] [--refs=a.png,b.png] [--thinking=minimal|medium|high] [--model=gemini-nano-banana-3] [--mock] [--dir=<subdir>]
-      Generate style-anchored illustration, native RGBA transparent asset, or layered SVG (--svg) via Gemini Nano Banana 3 (Paid Tier GEMINI_API_KEY, or --mock)
-
-  cutout <source.pdf|photo.png> --out=<file.png> [--ai [--subject="..."] [--size=2K] [--mock]] [--page=1] [--tolerance=18] [--soft-ramp=10] [--qa-out=<qa.png>] [--dir=<subdir>]
-      Extract lossless PDF /SMask, Exterior Border Flood-Fill, or Nano Banana 3 AI Object Segmentation (--ai) cutout + dark checkerboard QA PNG
-
-  assets clean-scan <input> --out=<file.png> [--bleed-pct=2.0] [--corner-radius-pct=8.0] [--dark-threshold=75] [--fill-color=#RRGGBB] [--dir=<subdir>]
-      Remove dark scanner corner/rim artifacts via exterior perimeter flood-fill while preserving interior ink
-
-  assets sheet <dir> [--out=<dir>/_qa-assets-contact-sheet.png] [--cols=4] [--tile-width=420] [--tile-height=300] [--dir=<subdir>]
-      Build dark-checkerboard QA contact-sheet PNG with built-in 5x7 bitmap labels for all images in a directory
-
-  assets decompose <input> --out-dir=<dir> [--layers=4] [--prompt="..."] [--size=2K] [--no-preserve-bg] [--mock] [--dir=<subdir>]
-      Split flat image into 3–6 full-canvas PNG layers (Layer 0 inpainted bg + RGBA foreground layers + layers.json + QA sheet) via Nano Banana 3
-
-  assets maps <input> --out-dir=<dir> [--types=depth,normals,instances] [--size=2K] [--mock] [--dir=<subdir>]
-      Generate pixel-aligned dense perception PNG maps (depth, 3D surface normals, instance masks + maps.json) via Nano Banana 3
-
-  cinema <init|cast|set|keyframes|render|audio|export-remotion> <slug> [options]
-      AI Cinema Storyboard & Gemini Omni pipeline (cast/set Bibles, Nano Banana 3 keyframes up to 8K, Omni video, -14 LUFS A2 audio, Remotion export)
 `);
 }
 
@@ -301,6 +307,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
         );
       }
       const lang = langRaw === 'pl' ? 'pl' : langRaw === 'en' ? 'en' : undefined;
+      const track = parseTrackFlag(flags);
       await runInitCommand({
         cwd,
         dir,
@@ -309,6 +316,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
         style,
         voice,
         lang,
+        track,
         force: Boolean(flags.force),
       });
       return;
@@ -318,7 +326,22 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       const step = positionals[1] || getStringFlag(flags, 'step');
       const formatFlag = getStringFlag(flags, 'format')?.toLowerCase();
       const langFlag = getStringFlag(flags, 'lang')?.toLowerCase();
+      if (langFlag !== undefined && langFlag !== 'pl' && langFlag !== 'en') {
+        throw new Error(
+          `Invalid --lang value "${langFlag}". Expected "pl" or "en".`
+        );
+      }
       const modeFlag = getStringFlag(flags, 'mode')?.toLowerCase();
+      if (
+        modeFlag !== undefined &&
+        modeFlag !== 'saas' &&
+        modeFlag !== 'standalone'
+      ) {
+        throw new Error(
+          `Invalid --mode value "${modeFlag}". Expected "saas" or "standalone".`
+        );
+      }
+      const track = parseTrackFlag(flags);
       const targetFlag = getStringFlag(flags, 'target');
       const extraArgs: string[] = [];
       if (flags.wait) extraArgs.push('--wait');
@@ -329,6 +352,7 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
         dir,
         step,
         lang: langFlag === 'pl' ? 'pl' : langFlag === 'en' ? 'en' : undefined,
+        track,
         mode:
           modeFlag === 'saas'
             ? 'saas'
@@ -533,12 +557,14 @@ export async function runCli(argv = process.argv.slice(2)): Promise<void> {
       }
       const outPath = positionals[2] || getStringFlag(flags, 'out');
       const timeoutMs = parseFiniteFlag(flags, 'timeout', { min: 1000 });
+      const fpsOverride = parseFiniteFlag(flags, 'fps', { min: 1, max: 240 });
       await runRenderCommand({
         cwd,
         dir,
         entryPoint: entry,
         compositionId,
         outPath,
+        fps: fpsOverride ? Math.round(fpsOverride) : undefined,
         noMaster: Boolean(flags['no-master']),
         propsArg: getStringFlag(flags, 'props'),
         glAngle:

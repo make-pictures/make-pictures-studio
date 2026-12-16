@@ -425,74 +425,111 @@ export function writeMetaFile(
   return metaPath;
 }
 
+const RETRYABLE_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+function parseRetryAfterMs(headerVal: string | null): number | null {
+  if (!headerVal) return null;
+  const secs = Number(headerVal.trim());
+  if (Number.isFinite(secs) && secs >= 0) {
+    return Math.min(30_000, Math.round(secs * 1000));
+  }
+  const parsedDate = Date.parse(headerVal);
+  if (Number.isFinite(parsedDate)) {
+    const delta = parsedDate - Date.now();
+    return delta > 0 ? Math.min(30_000, delta) : 0;
+  }
+  return null;
+}
+
 export async function fetchJson<T>(
   url: string,
   init: RequestInit,
   apiKey: string,
   fetchImpl: FetchLike,
-  timeoutMs = GEMINI_INTERACTIONS_TIMEOUT_MS
+  timeoutMs = GEMINI_INTERACTIONS_TIMEOUT_MS,
+  maxRetries?: number
 ): Promise<T> {
   const headers = new Headers(init.headers);
   if (!headers.has('x-goog-api-key')) {
     headers.set('x-goog-api-key', apiKey);
   }
-  const signal =
-    init.signal ??
-    (typeof AbortSignal !== 'undefined' &&
-    typeof AbortSignal.timeout === 'function'
-      ? AbortSignal.timeout(timeoutMs)
-      : undefined);
+  const method = (init.method ?? 'GET').toUpperCase();
+  const retries = maxRetries ?? (method === 'GET' ? 3 : 2);
 
-  let response: Response;
-  try {
-    response = await fetchImpl(url, {
-      ...init,
-      headers,
-      ...(signal ? { signal } : {}),
-    });
-  } catch (err) {
-    throw new Error(
-      `Gemini request failed: ${sanitizeSecretText(err, apiKey)}`
-    );
-  }
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const signal =
+      init.signal ??
+      (typeof AbortSignal !== 'undefined' &&
+      typeof AbortSignal.timeout === 'function'
+        ? AbortSignal.timeout(Math.max(1000, timeoutMs))
+        : undefined);
 
-  const rawText = await response.text();
-  let parsed: unknown = {};
-  if (rawText.trim()) {
+    let response: Response;
     try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      if (response.ok) {
-        throw new Error(
-          `Gemini API returned invalid JSON (${response.status}): ${sanitizeSecretText(
-            rawText.slice(0, 240),
-            apiKey
-          )}`
-        );
+      response = await fetchImpl(url, {
+        ...init,
+        headers,
+        ...(signal ? { signal } : {}),
+      });
+    } catch (err) {
+      if (attempt < retries && !init.signal?.aborted) {
+        const backoffMs = Math.min(10_000, 600 * Math.pow(2, attempt));
+        await sleep(backoffMs);
+        continue;
+      }
+      throw new Error(
+        `Gemini request failed: ${sanitizeSecretText(err, apiKey)}`
+      );
+    }
+
+    if (!response.ok && RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < retries) {
+      const retryAfter = parseRetryAfterMs(response.headers.get('retry-after'));
+      const backoffMs =
+        retryAfter ?? Math.min(12_000, 800 * Math.pow(2, attempt));
+      await sleep(backoffMs);
+      continue;
+    }
+
+    const rawText = await response.text();
+    let parsed: unknown = {};
+    if (rawText.trim()) {
+      try {
+        parsed = JSON.parse(rawText);
+      } catch {
+        if (response.ok) {
+          throw new Error(
+            `Gemini API returned invalid JSON (${response.status}): ${sanitizeSecretText(
+              rawText.slice(0, 240),
+              apiKey
+            )}`
+          );
+        }
       }
     }
+
+    if (!response.ok) {
+      const errMessage =
+        parsed &&
+        typeof parsed === 'object' &&
+        'error' in parsed &&
+        parsed.error &&
+        typeof parsed.error === 'object' &&
+        'message' in parsed.error &&
+        typeof parsed.error.message === 'string'
+          ? parsed.error.message
+          : rawText.slice(0, 240) || response.statusText;
+      throw new Error(
+        `Gemini API error (${response.status}): ${sanitizeSecretText(
+          errMessage,
+          apiKey
+        )}`
+      );
+    }
+
+    return parsed as T;
   }
 
-  if (!response.ok) {
-    const errMessage =
-      parsed &&
-      typeof parsed === 'object' &&
-      'error' in parsed &&
-      parsed.error &&
-      typeof parsed.error === 'object' &&
-      'message' in parsed.error &&
-      typeof parsed.error.message === 'string'
-        ? parsed.error.message
-        : rawText.slice(0, 240) || response.statusText;
-    throw new Error(
-      `Gemini API error (${response.status}): ${sanitizeSecretText(
-        errMessage,
-        apiKey
-      )}`
-    );
-  }
-
-  return parsed as T;
+  throw new Error('Gemini request failed after exhausting retries.');
 }
 
 export async function downloadFromUri(
@@ -500,7 +537,10 @@ export async function downloadFromUri(
   apiKey: string,
   fetchImpl: FetchLike
 ): Promise<Buffer> {
-  const target = new URL(uri);
+  const normalizedUri = /^https?:\/\//i.test(uri.trim())
+    ? uri.trim()
+    : `${GEMINI_API_BASE}/v1beta/${uri.trim().replace(/^\/+/, '')}`;
+  const target = new URL(normalizedUri);
   const headers: Record<string, string> = {};
   if (target.hostname === 'generativelanguage.googleapis.com') {
     headers['x-goog-api-key'] = apiKey;
@@ -509,35 +549,50 @@ export async function downloadFromUri(
     }
   }
 
-  let response: Response;
-  try {
-    const signal =
-      typeof AbortSignal !== 'undefined' &&
-      typeof AbortSignal.timeout === 'function'
-        ? AbortSignal.timeout(GEMINI_INTERACTIONS_TIMEOUT_MS)
-        : undefined;
-    response = await fetchImpl(target.toString(), {
-      method: 'GET',
-      headers,
-      ...(signal ? { signal } : {}),
-    });
-  } catch (err) {
-    throw new Error(
-      `Gemini media download failed: ${sanitizeSecretText(err, apiKey)}`
-    );
+  const maxRetries = 3;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    let response: Response;
+    try {
+      const signal =
+        typeof AbortSignal !== 'undefined' &&
+        typeof AbortSignal.timeout === 'function'
+          ? AbortSignal.timeout(GEMINI_INTERACTIONS_TIMEOUT_MS)
+          : undefined;
+      response = await fetchImpl(target.toString(), {
+        method: 'GET',
+        headers,
+        ...(signal ? { signal } : {}),
+      });
+    } catch (err) {
+      if (attempt < maxRetries) {
+        await sleep(Math.min(8_000, 600 * Math.pow(2, attempt)));
+        continue;
+      }
+      throw new Error(
+        `Gemini media download failed: ${sanitizeSecretText(err, apiKey)}`
+      );
+    }
+
+    if (!response.ok && RETRYABLE_HTTP_STATUSES.has(response.status) && attempt < maxRetries) {
+      const retryAfter = parseRetryAfterMs(response.headers.get('retry-after'));
+      await sleep(retryAfter ?? Math.min(10_000, 800 * Math.pow(2, attempt)));
+      continue;
+    }
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      throw new Error(
+        `Gemini media download error (${response.status}): ${sanitizeSecretText(
+          body.slice(0, 240) || response.statusText,
+          apiKey
+        )}`
+      );
+    }
+
+    return Buffer.from(await response.arrayBuffer());
   }
 
-  if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    throw new Error(
-      `Gemini media download error (${response.status}): ${sanitizeSecretText(
-        body.slice(0, 240) || response.statusText,
-        apiKey
-      )}`
-    );
-  }
-
-  return Buffer.from(await response.arrayBuffer());
+  throw new Error('Gemini media download failed after exhausting retries.');
 }
 
 /**
@@ -673,6 +728,7 @@ export async function pollInteraction(
     const pollUrl = `${GEMINI_API_BASE}/v1beta/interactions/${encodeURIComponent(
       interactionId
     )}`;
+    const remainingMs = Math.max(1000, deadline - Date.now());
     current = await fetchJson<InteractionPayload>(
       pollUrl,
       {
@@ -680,7 +736,8 @@ export async function pollInteraction(
         headers: { 'Api-Revision': GEMINI_API_REVISION },
       },
       apiKey,
-      fetchImpl
+      fetchImpl,
+      Math.min(GEMINI_INTERACTIONS_TIMEOUT_MS, remainingMs)
     );
   }
 
@@ -709,9 +766,9 @@ export async function submitAndPollInteraction(params: {
   label: string;
 }): Promise<{ completed: InteractionPayload; interactionId: string }> {
   const timeoutSec = params.timeoutSec ?? 300;
-  const requestTimeoutMs = Math.max(
+  const requestTimeoutMs = Math.min(
     GEMINI_INTERACTIONS_TIMEOUT_MS,
-    timeoutSec * 1000
+    Math.max(1000, timeoutSec * 1000)
   );
   const endpoint = `${GEMINI_API_BASE}/v1beta/interactions`;
   const initialInteraction = await fetchJson<InteractionPayload>(
@@ -846,7 +903,9 @@ function collectMediaOutputsFromItems(
       item.type === kind ||
       mime.startsWith(`${kind}/`) ||
       Boolean(item[kind]) ||
-      (kind === 'image' && Boolean(item.inline_data || item.inlineData));
+      (kind === 'image' &&
+        Boolean(item.inline_data || item.inlineData) &&
+        (!mime || mime.startsWith('image/')));
     if (!matchesKind) continue;
 
     const base64 =

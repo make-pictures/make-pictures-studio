@@ -42,11 +42,16 @@ export function parseImportedModuleMap(
   cleanedSource: string
 ): Map<string, ImportedSymbolBinding> {
   const map = new Map<string, ImportedSymbolBinding>();
+  // Strip side-effect-only imports (`import './index.css';`) so they never swallow the next import clause
+  const withoutSideEffects = cleanedSource.replace(
+    /\bimport\s+['"][^'"]+['"]\s*;?/g,
+    ''
+  );
   const importRe =
-    /\bimport\s+(?:type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g;
+    /\bimport\s+(?:type\s+)?([^;'"]+?)\s+from\s+['"]([^'"]+)['"]/g;
   let match: RegExpExecArray | null;
 
-  while ((match = importRe.exec(cleanedSource)) !== null) {
+  while ((match = importRe.exec(withoutSideEffects)) !== null) {
     const clause = (match[1] ?? '').trim();
     const specifier = (match[2] ?? '').trim();
     if (!specifier.startsWith('.')) continue;

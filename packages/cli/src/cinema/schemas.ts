@@ -83,22 +83,47 @@ export const CastCharacterViewSchema = z.object({
 });
 export type CastCharacterView = z.infer<typeof CastCharacterViewSchema>;
 
+const SAFE_CINEMA_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
+const SAFE_FADE_COLOR_RE = /^(?:#[0-9a-fA-F]{6}|0x[0-9a-fA-F]{6}|[a-zA-Z]{3,20})$/;
+
+const SafeCinemaIdSchema = z
+  .string()
+  .min(1)
+  .regex(
+    SAFE_CINEMA_ID_RE,
+    'ID must start with a letter or digit and contain only letters, digits, hyphens, or underscores.'
+  );
+
 export const CastCharacterSchema = z.object({
-  id: z.string().min(1),
+  id: SafeCinemaIdSchema,
   name: z.string().min(1),
   prompt: z.string().min(1),
   transparent: z.boolean().optional(),
-  baseRefs: z.array(z.string().min(1)).max(MAX_NB21_REFS).optional(),
-  views: z.record(z.string().min(1), CastCharacterViewSchema).optional(),
+  baseRefs: z.array(z.string().min(1)).max(MAX_IMAGE_REFS).optional(),
+  views: z.record(SafeCinemaIdSchema, CastCharacterViewSchema).optional(),
 });
 export type CastCharacter = z.infer<typeof CastCharacterSchema>;
 
-export const CastBibleSchema = z.object({
-  styleId: z.string().min(1).optional(),
-  stylePrompt: z.string().optional(),
-  transparent: z.boolean().optional(),
-  characters: z.array(CastCharacterSchema),
-});
+export const CastBibleSchema = z
+  .object({
+    styleId: z.string().min(1).optional(),
+    stylePrompt: z.string().optional(),
+    transparent: z.boolean().optional(),
+    characters: z.array(CastCharacterSchema),
+  })
+  .superRefine((bible, ctx) => {
+    const seen = new Set<string>();
+    bible.characters.forEach((c, idx) => {
+      if (seen.has(c.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['characters', idx, 'id'],
+          message: `Duplicate character id "${c.id}" in cast.json.`,
+        });
+      }
+      seen.add(c.id);
+    });
+  });
 export type CastBible = z.infer<typeof CastBibleSchema>;
 
 export const NormalizedCropBoxSchema = z
@@ -180,6 +205,17 @@ export const StabilizeRoiSchema = z.tuple([
 ]);
 export type StabilizeRoi = z.infer<typeof StabilizeRoiSchema>;
 
+export const StabilizePolygonPointSchema = z.tuple([
+  z.number().min(0),
+  z.number().min(0),
+]);
+export type StabilizePolygonPoint = z.infer<typeof StabilizePolygonPointSchema>;
+
+export const StabilizePolygonSchema = z
+  .array(StabilizePolygonPointSchema)
+  .min(3);
+export type StabilizePolygon = z.infer<typeof StabilizePolygonSchema>;
+
 export const StabilizeConfigSchema = z.object({
   enabled: z.boolean().default(true),
   mode: z.enum(['auto', 'opencv', 'ffmpeg']).default('auto'),
@@ -188,6 +224,7 @@ export const StabilizeConfigSchema = z.object({
   mcDeboil: StabilizeMcDeboilSchema.default('on'),
   deboil: z.enum(['off', 'mild', 'medium']).default('mild'),
   lockRois: z.array(StabilizeRoiSchema).optional(),
+  lockPolygons: z.array(StabilizePolygonSchema).optional(),
   lockRoiSource: z.string().min(1).optional(),
   sharedBg: z.string().min(1).optional(),
   autoCleanBg: z.boolean().optional(),
@@ -196,11 +233,19 @@ export type StabilizeConfig = z.infer<typeof StabilizeConfigSchema>;
 
 export const KeepOmniFoleySchema = z.union([
   z.boolean(),
-  z.object({
-    startSec: z.number().min(0).optional(),
-    endSec: z.number().min(0).optional(),
-    gain: z.number().min(0).default(1.0),
-  }),
+  z
+    .object({
+      startSec: z.number().min(0).optional(),
+      endSec: z.number().min(0).optional(),
+      gain: z.number().min(0).default(1.0),
+    })
+    .refine(
+      (v) =>
+        v.startSec === undefined ||
+        v.endSec === undefined ||
+        v.endSec > v.startSec,
+      'keepOmniFoley.endSec must be strictly greater than startSec.'
+    ),
 ]);
 export type KeepOmniFoley = z.infer<typeof KeepOmniFoleySchema>;
 
@@ -232,7 +277,7 @@ export type SceneMusic = z.infer<typeof SceneMusicSchema>;
 
 export const CinemaShotSchema = z
   .object({
-    shotId: z.string().min(1),
+    shotId: SafeCinemaIdSchema,
     title: z.string().optional(),
     mode: z.enum(['single_frame', 'first_last']),
     durationSec: z.number().min(3).max(15),
@@ -246,16 +291,33 @@ export const CinemaShotSchema = z
     startPrompt: z.string().min(1).optional(),
     endPrompt: z.string().min(1).optional(),
     motionPrompt: z.string().min(1),
-    extraRefs: z.array(z.string().min(1)).max(MAX_NB21_REFS).optional(),
-    endRefs: z.array(z.string().min(1)).max(MAX_NB21_REFS).optional(),
+    extraRefs: z.array(z.string().min(1)).max(MAX_IMAGE_REFS).optional(),
+    endRefs: z.array(z.string().min(1)).max(MAX_IMAGE_REFS).optional(),
     omniRefs: z.array(z.string().min(1)).max(MAX_OMNI_IMAGES).optional(),
     videoFadeInSec: z.number().min(0).optional(),
     videoFadeOutSec: z.number().min(0).optional(),
-    videoFadeColor: z.string().min(1).default('#070B14'),
+    videoFadeColor: z
+      .string()
+      .regex(SAFE_FADE_COLOR_RE, 'videoFadeColor must be #RRGGBB or a CSS color name.')
+      .default('#070B14'),
     stabilize: StabilizeConfigSchema.optional(),
     audioA2: ShotAudioA2Schema.optional(),
   })
   .superRefine((shot, ctx) => {
+    if (shot.startMask && (shot.extraRefs?.length ?? 0) > MAX_IMAGE_REFS - 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['extraRefs'],
+        message: `extraRefs must have <= ${MAX_IMAGE_REFS - 2} items when startMask is set.`,
+      });
+    }
+    if (shot.endMask && (shot.endRefs?.length ?? 0) > MAX_IMAGE_REFS - 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endRefs'],
+        message: `endRefs must have <= ${MAX_IMAGE_REFS - 2} items when endMask is set.`,
+      });
+    }
     if (!shot.startFromKeyframe && !shot.startPrompt?.trim()) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -317,16 +379,30 @@ export const CinemaShotSchema = z
   });
 export type CinemaShot = z.infer<typeof CinemaShotSchema>;
 
-export const CinemaSceneSchema = z.object({
-  sceneId: z.string().min(1),
-  title: z.string().optional(),
-  aspectRatio: AspectRatioSchema.optional(),
-  locationSet: z.string().min(1),
-  castIds: z.array(z.string().min(1)).optional(),
-  castRefs: z.array(z.string().min(1)).optional(),
-  music: SceneMusicSchema.optional(),
-  shots: z.array(CinemaShotSchema).min(1),
-});
+export const CinemaSceneSchema = z
+  .object({
+    sceneId: SafeCinemaIdSchema,
+    title: z.string().optional(),
+    aspectRatio: AspectRatioSchema.optional(),
+    locationSet: z.string().min(1),
+    castIds: z.array(z.string().min(1)).optional(),
+    castRefs: z.array(z.string().min(1)).optional(),
+    music: SceneMusicSchema.optional(),
+    shots: z.array(CinemaShotSchema).min(1),
+  })
+  .superRefine((scene, ctx) => {
+    const seen = new Set<string>();
+    scene.shots.forEach((s, idx) => {
+      if (seen.has(s.shotId)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['shots', idx, 'shotId'],
+          message: `Duplicate shotId "${s.shotId}" in scene "${scene.sceneId}".`,
+        });
+      }
+      seen.add(s.shotId);
+    });
+  });
 export type CinemaScene = z.infer<typeof CinemaSceneSchema>;
 
 function resolveStylePreset(

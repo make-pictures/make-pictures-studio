@@ -4,7 +4,7 @@ import path from 'node:path';
 
 /**
  * Converts a PascalCase/mixed composition ID into a kebab-case slug.
- * Example: `PaperDioramaDemo` -> `paper-diorama-demo`, `Tactile3DShowcase` -> `tactile-3d-showcase`.
+ * Example: `IsometricDialogueDemo` -> `isometric-dialogue-demo`, `ClockmakersLantern` -> `clockmakers-lantern`.
  */
 export function toKebabSlug(compId: string): string {
   return compId

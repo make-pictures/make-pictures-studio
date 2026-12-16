@@ -10,6 +10,7 @@ import { runCinemaCastStage } from './stages/cast';
 import { runCinemaExportRemotionStage } from './stages/export-remotion';
 import { runCinemaInitStage } from './stages/init';
 import { runCinemaKeyframesStage } from './stages/keyframes';
+import { runCinemaLipSyncStage } from './stages/lipsync';
 import { runCinemaRenderStage } from './stages/render';
 import { runCinemaSetStage } from './stages/set';
 import type { StagePlanResult } from './stages/shared';
@@ -117,7 +118,10 @@ Subcommands:
       Generate start/end keyframes (<= 14 refs, skipSetTopology, startFromKeyframe, startMask/endMask hard-mask edits) and write review.html
 
   render <slug> [--scene=s01] [--only=s01_01] [--concurrency=3] [--stabilize=auto|opencv|ffmpeg] [--skip-audio] [--dry-run] [--mock] [--force] [--dir=<subdir>]
-      Render Omni video shots (<= 6 images), stabilize (v4), and run A2 audio mix + concat
+      Render Omni video shots (<= 6 images), stabilize (v4 with polygonal lock + occlusion protection), and run A2 audio mix + concat
+
+  lipsync <slug> [--scene=s01] [--only=s01_01] [--points=8] [--dry-run] [--mock] [--dir=<subdir>]
+      Measure Omni active speech spans (22% peak RMS), compute two-point startFrom + playbackRate alignment, scan silent words, and generate a visual mouth-audit contact sheet PNG
 
   audio <slug> [--scene=s01] [--only=s01_01] [--dry-run] [--mock] [--dir=<subdir>]
       Re-mix A2 voiceover/SFX/music (-14 LUFS), concat <sceneId>-master.mp4, verify DECODE_OK
@@ -284,6 +288,36 @@ export async function runCinemaCommand(
       return;
     }
 
+    case 'lipsync': {
+      const slug = requireSlug(
+        positionals,
+        flags,
+        'make-pictures cinema lipsync <slug> [--scene=s01] [--only=...] [--points=8] [--dry-run] [--mock]'
+      );
+      const res = await runCinemaLipSyncStage({
+        slug,
+        scene: getStringFlag(flags, 'scene') || positionals[1],
+        cwd,
+        dir,
+        only,
+        points: parsePositiveIntFlag(flags, 'points'),
+        dryRun,
+        mock,
+      });
+      if (asJson) {
+        console.log(JSON.stringify(res, null, 2));
+      } else {
+        const modeTag = res.dryRun ? ' [DRY-RUN]' : res.mock ? ' [MOCK]' : '';
+        console.log(
+          `✅ cinema lipsync (${slug}/${res.sceneId})${modeTag}: ${res.dialogueShots} dialogue shot(s), ${res.totalSilentWords} silent word(s) → ${res.auditJsonPath}`
+        );
+        if (res.contactSheetPath) {
+          console.log(`   Visual mouth audit PNG: ${res.contactSheetPath}`);
+        }
+      }
+      return;
+    }
+
     case 'audio': {
       const slug = requireSlug(
         positionals,
@@ -329,7 +363,7 @@ export async function runCinemaCommand(
 
     default:
       throw new Error(
-        `Unknown cinema subcommand "${subcommand}". Valid subcommands: init, cast, set, keyframes, render, audio, export-remotion. Run \`make-pictures cinema --help\` for usage.`
+        `Unknown cinema subcommand "${subcommand}". Valid subcommands: init, cast, set, keyframes, render, lipsync, audio, export-remotion. Run \`make-pictures cinema --help\` for usage.`
       );
   }
 }
@@ -340,6 +374,7 @@ export * from './stages/cast';
 export * from './stages/export-remotion';
 export * from './stages/init';
 export * from './stages/keyframes';
+export * from './stages/lipsync';
 export * from './stages/render';
 export * from './stages/review-html';
 export * from './stages/set';

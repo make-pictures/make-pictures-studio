@@ -69,9 +69,15 @@ def parse_args() -> argparse.Namespace:
         help="Optional deterministic illumination-adapted ROI lock: 'x,y,w,h' (uses --lock-roi-source or frame 0)",
     )
     p.add_argument(
+        "--lock-polygon",
+        action="append",
+        default=[],
+        help="Optional deterministic illumination-adapted polygonal architecture lock: 'x1,y1;x2,y2;x3,y3;...' with foreground occlusion protection",
+    )
+    p.add_argument(
         "--lock-roi-source",
         default="",
-        help="Optional MP4 (frame 0) or PNG source image for --lock-roi regions (defaults to anchor or frame 0)",
+        help="Optional MP4 (frame 0) or PNG source image for --lock-roi / --lock-polygon regions (defaults to anchor or frame 0)",
     )
     p.add_argument("--crf", type=int, default=16, help="x264 CRF quality (default: 16)")
     p.add_argument("--audit-json", default="", help="Optional JSON path to save before/after jitter & ghost metrics")
@@ -221,10 +227,28 @@ def parse_rois(roi_strings: list[str]) -> list[tuple[int, int, int, int]]:
     rois = []
     for s in roi_strings:
         parts = [int(p.strip()) for p in s.split(",")]
-        if len(parts) != 4:
-            raise ValueError(f"Invalid --lock-roi '{s}', expected x,y,w,h")
+        if len(parts) != 4 or parts[2] <= 0 or parts[3] <= 0:
+            raise ValueError(f"Invalid --lock-roi '{s}', expected x,y,w,h with w > 0 and h > 0")
         rois.append((parts[0], parts[1], parts[2], parts[3]))
     return rois
+
+
+def parse_polygons(poly_strings: list[str]) -> list[list[tuple[int, int]]]:
+    polygons: list[list[tuple[int, int]]] = []
+    for s in poly_strings:
+        pts: list[tuple[int, int]] = []
+        for token in s.split(";"):
+            token = token.strip()
+            if not token:
+                continue
+            coords = [int(round(float(c.strip()))) for c in token.split(",")]
+            if len(coords) != 2:
+                raise ValueError(f"Invalid --lock-polygon vertex '{token}', expected x,y")
+            pts.append((coords[0], coords[1]))
+        if len(pts) < 3:
+            raise ValueError(f"Invalid --lock-polygon '{s}', expected at least 3 vertices 'x1,y1;x2,y2;x3,y3'")
+        polygons.append(pts)
+    return polygons
 
 
 def main() -> int:
@@ -236,6 +260,7 @@ def main() -> int:
         return 1
 
     rois = parse_rois(args.lock_roi)
+    polygons = parse_polygons(args.lock_polygon)
     plan = {
         "version": STABILIZER_VERSION,
         "backend": STABILIZER_BACKEND,
@@ -249,6 +274,7 @@ def main() -> int:
         "anchor_source": str(Path(args.anchor_source).resolve()) if args.anchor_source else None,
         "shared_bg": str(Path(args.shared_bg).resolve()) if args.shared_bg else None,
         "lock_rois": rois,
+        "lock_polygons": polygons,
         "lock_roi_source": str(Path(args.lock_roi_source).resolve()) if args.lock_roi_source else None,
         "crf": args.crf,
         "audit_json": str(Path(args.audit_json).resolve()) if args.audit_json else None,
@@ -457,11 +483,11 @@ def main() -> int:
                 m = cv2.GaussianBlur(m, (0, 0), 7.0)
                 raw_dyn_masks.append(m)
 
-        # Optional deterministic ROI lock (e.g., delicate background props like clocks or hanging birdcages)
+        # Optional deterministic ROI & polygonal architecture locks (with foreground limb occlusion protection)
         roi_plate_rgb = None
         roi_plate_low = None
         roi_alpha_mask = None
-        if rois:
+        if rois or polygons:
             if args.lock_roi_source:
                 roi_plate_rgb = load_reference_rgb(Path(args.lock_roi_source).resolve(), W, H).astype(np.float32)
             elif args.anchor_source:
@@ -476,7 +502,16 @@ def main() -> int:
                 x1 = min(W, rx + rw)
                 y1 = min(H, ry + rh)
                 roi_alpha_mask[y0:y1, x0:x1] = 1.0
-            roi_alpha_mask = cv2.GaussianBlur(roi_alpha_mask, (0, 0), 8.0)
+            for poly in polygons:
+                pts_arr = np.array(
+                    [[int(px), int(py)] for px, py in poly],
+                    dtype=np.int32,
+                ).reshape((-1, 1, 2))
+                cv2.fillPoly(roi_alpha_mask, [pts_arr], 1.0)
+            roi_alpha_mask = cv2.GaussianBlur(roi_alpha_mask, (0, 0), 6.0)
+            roi_border_ring = (cv2.dilate((roi_alpha_mask > 0.2).astype(np.uint8), np.ones((25, 25), np.uint8)) > 0) & (roi_alpha_mask < 0.1) & (static_eligible > 0.5)
+        else:
+            roi_border_ring = None
 
         mc_weights = [(-2, 0.16), (-1, 0.24), (0, 0.34), (1, 0.24), (2, 0.16)]
         ghost_deltas = []
@@ -525,22 +560,48 @@ def main() -> int:
             else:
                 final = mc
 
-            # Apply deterministic illumination-adapted ROI locks (with luminous FX & foreground occluder passthrough)
+            # Apply deterministic illumination-adapted ROI/polygon locks with foreground occlusion protection:
+            # 1) Estimate global illumination ratio from stable border pixels (never self-adapts to an occluding torso/coat).
+            # 2) Gate static dark/bright/warm occluders by `ever_moved` or local temporal motion so warped background
+            #    architecture edges stay locked while moving foreground hands/arms pass through intact.
             if roi_alpha_mask is not None and roi_plate_rgb is not None and roi_plate_low is not None:
-                f_low = cv2.GaussianBlur(final, (0, 0), 25.0) + 6.0
-                roi_ratio = np.clip(f_low / roi_plate_low, 0.35, 3.5)
-                roi_rel = np.clip(roi_plate_rgb * roi_ratio, 0.0, 255.0)
+                if roi_border_ring is not None and np.any(roi_border_ring):
+                    cur_ring_med = float(np.median(final[roi_border_ring])) + 6.0
+                    ref_ring_med = float(np.median(roi_plate_rgb[roi_border_ring])) + 6.0
+                    global_gain = float(np.clip(cur_ring_med / ref_ring_med, 0.55, 1.85))
+                    roi_rel = np.clip(roi_plate_rgb * global_gain, 0.0, 255.0)
+                else:
+                    f_low = cv2.GaussianBlur(final, (0, 0), 25.0) + 6.0
+                    roi_ratio = np.clip(f_low / roi_plate_low, 0.55, 1.85)
+                    roi_rel = np.clip(roi_plate_rgb * roi_ratio, 0.0, 255.0)
+
                 chroma = np.max(cur, axis=2) - np.min(cur, axis=2)
                 is_luminous_fx = (chroma > 55.0) & (np.max(cur, axis=2) > 155.0)
                 fx_boost = np.where(is_luminous_fx, np.clip((np.max(cur - roi_rel, axis=2) - 45.0) / 30.0, 0.0, 1.0), 0.0).astype(np.float32)
+
                 cur_b3 = cv2.GaussianBlur(cur, (0, 0), 3.0)
                 roi_b3 = cv2.GaussianBlur(roi_rel, (0, 0), 3.0)
-                fg_dark_occ = np.clip((np.mean(roi_b3 - cur_b3, axis=2) - 20.0) / 16.0, 0.0, 1.0).astype(np.float32)
+                p3 = s1_g_blur[max(0, i - 3)]
+                c0 = s1_g_blur[i]
+                n3 = s1_g_blur[min(N - 1, i + 3)]
+                local_motion = np.maximum(np.abs(c0 - p3), np.abs(c0 - n3))
+                motion_gate = np.maximum(ever_moved, np.clip((local_motion - 4.0) / 6.0, 0.0, 1.0)).astype(np.float32)
+
+                fg_dark_occ = np.clip((np.mean(roi_b3 - cur_b3, axis=2) - 20.0) / 16.0, 0.0, 1.0).astype(np.float32) * motion_gate
+                fg_bright_occ = np.clip((np.mean(cur_b3 - roi_b3, axis=2) - 18.0) / 14.0, 0.0, 1.0).astype(np.float32) * motion_gate
                 red_delta = (cur_b3[:, :, 0] - cur_b3[:, :, 1]) - (roi_b3[:, :, 0] - roi_b3[:, :, 1])
-                fg_red_occ = np.clip((red_delta - 14.0) / 14.0, 0.0, 1.0).astype(np.float32)
-                fg_pass = np.maximum(fx_boost, np.maximum(fg_dark_occ, fg_red_occ))
-                fg_pass = cv2.dilate(fg_pass, np.ones((7, 7), np.uint8))
-                fg_pass = cv2.GaussianBlur(fg_pass, (0, 0), 3.0)
+                fg_red_occ = np.clip((red_delta - 14.0) / 14.0, 0.0, 1.0).astype(np.float32) * motion_gate
+                color_diff = np.max(np.abs(cur_b3 - roi_b3), axis=2)
+                fg_move_occ = (
+                    np.clip((color_diff - 22.0) / 16.0, 0.0, 1.0)
+                    * np.clip((local_motion - 4.5) / 6.0, 0.0, 1.0)
+                ).astype(np.float32)
+                fg_pass = np.maximum(
+                    np.maximum(fx_boost, fg_move_occ),
+                    np.maximum(fg_dark_occ, np.maximum(fg_bright_occ, fg_red_occ)),
+                )
+                fg_pass = cv2.dilate(fg_pass, np.ones((9, 9), np.uint8))
+                fg_pass = cv2.GaussianBlur(fg_pass, (0, 0), 3.5)
                 eff_roi = roi_alpha_mask * (1.0 - fg_pass)
                 final = final * (1.0 - eff_roi[..., None]) + roi_rel * eff_roi[..., None]
 
@@ -556,7 +617,26 @@ def main() -> int:
 
         moving_ghost_p99 = round(float(np.max(ghost_deltas)) if ghost_deltas else 0.0, 2)
     else:
+        roi_alpha_mask = None
         s2_frames = s1_frames
+
+    skipped_options: list[str] = []
+    if camera_mode != "static_tripod":
+        if rois:
+            skipped_options.append("lock_rois")
+        if polygons:
+            skipped_options.append("lock_polygons")
+        if args.shared_bg:
+            skipped_options.append("shared_bg")
+        if args.save_bg:
+            skipped_options.append("save_bg")
+        if args.mc_deboil == "on":
+            skipped_options.append("mc_deboil")
+        if skipped_options:
+            print(
+                f"Warning: camera_mode={camera_mode} skipped static-tripod options: {', '.join(skipped_options)}",
+                file=sys.stderr,
+            )
 
     # === STAGE 3: Motion-Adaptive Temporal De-Boil + BT.709 H.264 Encode ===
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -611,8 +691,12 @@ def main() -> int:
 
     proc = subprocess.Popen(cmd_enc, stdin=subprocess.PIPE)
     assert proc.stdin is not None
-    proc.stdin.write(s2_frames.tobytes())
-    proc.stdin.close()
+    try:
+        for i in range(len(s2_frames)):
+            proc.stdin.write(s2_frames[i].tobytes())
+        proc.stdin.close()
+    except BrokenPipeError:
+        pass
     if proc.wait() != 0:
         print("ffmpeg stabilization encode failed", file=sys.stderr)
         return 1
@@ -629,12 +713,22 @@ def main() -> int:
     out_hp = [g - cv2.GaussianBlur(g, (0, 0), 9.0) for g in out_grays]
 
     m_sub = static_mask[::2, ::2] > 0
+    if not np.any(m_sub):
+        m_sub = np.ones_like(m_sub, dtype=bool)
     raw_sub = frames[:, ::2, ::2, :].astype(np.float32)
     s1_sub = s1_frames[:, ::2, ::2, :].astype(np.float32)
     out_sub = f_out[:, ::2, ::2, :].astype(np.float32)
-    raw_mad = float(np.abs(raw_sub[1:, m_sub] - raw_sub[:-1, m_sub]).mean())
-    s1_mad = float(np.abs(s1_sub[1:, m_sub] - s1_sub[:-1, m_sub]).mean())
-    out_mad = float(np.abs(out_sub[1:, m_sub] - out_sub[:-1, m_sub]).mean())
+    raw_mad = float(np.abs(raw_sub[1:, m_sub] - raw_sub[:-1, m_sub]).mean()) if len(raw_sub) > 1 else 0.0
+    s1_mad = float(np.abs(s1_sub[1:, m_sub] - s1_sub[:-1, m_sub]).mean()) if len(s1_sub) > 1 else 0.0
+    out_mad = float(np.abs(out_sub[1:, m_sub] - out_sub[:-1, m_sub]).mean()) if len(out_sub) > 1 else 0.0
+
+    lock_zone_mad_raw = None
+    lock_zone_mad_out = None
+    if roi_alpha_mask is not None:
+        lm_sub = roi_alpha_mask[::2, ::2] > 0.5
+        if np.any(lm_sub) and len(raw_sub) > 1 and len(out_sub) > 1:
+            lock_zone_mad_raw = round(float(np.abs(raw_sub[1:, lm_sub] - raw_sub[:-1, lm_sub]).mean()), 4)
+            lock_zone_mad_out = round(float(np.abs(out_sub[1:, lm_sub] - out_sub[:-1, lm_sub]).mean()), 4)
 
     adj_tx, adj_ty = [], []
     drift_samples = []
@@ -660,8 +754,8 @@ def main() -> int:
                 pass
     else:
         odx, ody, _, _ = estimate_frame_to_frame_motion(out_grays_u8, W, H, mask_u8=static_mask)
-        adj_tx = list(np.diff(odx))
-        adj_ty = list(np.diff(ody))
+        adj_tx = list(np.diff(odx[1:])) if len(odx) > 2 else []
+        adj_ty = list(np.diff(ody[1:])) if len(ody) > 2 else []
 
     audit = {
         "version": STABILIZER_VERSION,
@@ -688,6 +782,11 @@ def main() -> int:
         "moving_zone_ghost_p99": moving_ghost_p99,
         "drift_vs_f0_samples": drift_samples,
     }
+    if lock_zone_mad_raw is not None:
+        audit["lock_zone_mad_raw"] = lock_zone_mad_raw
+        audit["lock_zone_mad_out"] = lock_zone_mad_out
+    if skipped_options:
+        audit["skipped_options"] = skipped_options
 
     if args.audit_json:
         ap = Path(args.audit_json).resolve()

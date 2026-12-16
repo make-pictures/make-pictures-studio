@@ -23,6 +23,7 @@ export type CinemaStageName =
   | 'set'
   | 'keyframes'
   | 'render'
+  | 'lipsync'
   | 'audio'
   | 'export-remotion';
 

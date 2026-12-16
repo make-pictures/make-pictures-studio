@@ -1,7 +1,8 @@
 # Custom Styles (`styles/*.style.json`)
 
-Pliki `*.style.json` w tym katalogu definiują wielokrotnego użytku kierunki plastyczne (**Art Direction**) dla Twoich filmów — paletę kolorów, parę fontów Google Fonts (`latin-ext`), fakturę tła, geometrię kart, profil sprężyn oraz domyślny nastrój audio.
+Reusable visual styles (**Art Direction**) for **Track 1 (Motion)** and **Track 2 (Cinema)** — defining color palette, Google Fonts (`latin-ext`), background surface, card geometry, spring motion, and default audio mood.
 
-- Podgląd na żywo w **60 FPS**: uruchom `npx remotion studio` i wybierz kompozycję **StyleLab**.
-- Tworzenie nowego stylu z CLI: `npx make-pictures style new moj-styl --from=editorial-press`
-- Użycie stylu w nowym filmie: `npx make-pictures new moj-film --kit=editorial-collage --style=moj-styl`
+- **Preview live at 60 FPS:** run `npx remotion studio` and open **`StyleLab`**.
+- **Create a custom style:** `npx make-pictures style new my-brand --from=editorial-press`
+- **Use it in a new Motion film:** `npx make-pictures new my-film --space=2d --style=my-brand`
+- **Use it in a new Cinema film:** `npx make-pictures cinema init my-film --style=my-brand`

@@ -53,15 +53,25 @@ export function useStyleFontsReady(style: StylePreset): boolean {
     });
     let settled = false;
 
-    const finish = () => {
+    const release = (markLoaded: boolean) => {
       if (settled) return;
       settled = true;
-      loadedFontUrls.add(href);
+      if (markLoaded) {
+        loadedFontUrls.add(href);
+        setReady(true);
+      }
+      continueRender(handle);
+    };
+
+    const onLoaded = () => release(true);
+    const onFallback = () => {
+      if (settled) return;
+      settled = true;
       setReady(true);
       continueRender(handle);
     };
 
-    const fallbackTimer = window.setTimeout(finish, 2500);
+    const fallbackTimer = window.setTimeout(onFallback, 2500);
 
     let linkEl = document.querySelector<HTMLLinkElement>(
       `link[data-mp-style-fonts="${href}"]`
@@ -76,14 +86,14 @@ export function useStyleFontsReady(style: StylePreset): boolean {
 
     const onLinkReady = () => {
       if (document.fonts && typeof document.fonts.ready?.then === 'function') {
-        document.fonts.ready.then(finish, finish);
+        document.fonts.ready.then(onLoaded, onFallback);
       } else {
-        finish();
+        onLoaded();
       }
     };
 
     linkEl.addEventListener('load', onLinkReady, { once: true });
-    linkEl.addEventListener('error', finish, { once: true });
+    linkEl.addEventListener('error', onFallback, { once: true });
 
     if (linkEl.sheet) {
       onLinkReady();
@@ -91,7 +101,10 @@ export function useStyleFontsReady(style: StylePreset): boolean {
 
     return () => {
       window.clearTimeout(fallbackTimer);
-      finish();
+      linkEl?.removeEventListener('load', onLinkReady);
+      linkEl?.removeEventListener('error', onFallback);
+      // Never poison loadedFontUrls on React StrictMode cleanup/unmount
+      release(false);
     };
   }, [href, style.id]);
 

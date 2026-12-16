@@ -7,6 +7,7 @@ import type {
   StabilizeCameraMode,
   StabilizeConfig,
   StabilizeMcDeboil,
+  StabilizePolygon,
   StabilizeRoi,
 } from './schemas';
 
@@ -30,6 +31,7 @@ export interface StabilizeShotOptions {
   mcDeboil?: StabilizeMcDeboil;
   deboil?: DeboilPreset;
   lockRois?: StabilizeRoi[];
+  lockPolygons?: StabilizePolygon[];
   lockRoiSource?: string;
   sharedBg?: string;
   crf?: number;
@@ -144,6 +146,7 @@ export function stabilizeShot(
   const mcDeboil: StabilizeMcDeboil = opts.mcDeboil ?? 'on';
   const deboil: DeboilPreset = opts.deboil ?? 'mild';
   const lockRois = opts.lockRois ?? [];
+  const lockPolygons = opts.lockPolygons ?? [];
   const lockRoiSource = opts.lockRoiSource
     ? path.resolve(opts.lockRoiSource)
     : undefined;
@@ -188,7 +191,18 @@ export function stabilizeShot(
     for (const roi of lockRois) {
       pyArgs.push('--lock-roi', roi.join(','));
     }
-    if (lockRoiSource && fs.existsSync(lockRoiSource)) {
+    for (const polygon of lockPolygons) {
+      pyArgs.push(
+        '--lock-polygon',
+        polygon.map(([x, y]) => `${Math.round(x)},${Math.round(y)}`).join(';')
+      );
+    }
+    if (lockRoiSource) {
+      if (!fs.existsSync(lockRoiSource)) {
+        throw new Error(
+          `Missing lockRoiSource image for stabilization: ${lockRoiSource}`
+        );
+      }
       pyArgs.push('--lock-roi-source', lockRoiSource);
     }
     if (sharedBg && fs.existsSync(sharedBg)) {

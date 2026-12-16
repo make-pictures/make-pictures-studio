@@ -54,6 +54,12 @@ const ZERO_THREE_SUBPATHS = [
   'utils/index',
   'style-lab/index',
   'elements/index',
+  'kits/editorial-collage/index',
+  'kits/vector-scene-2d/index',
+  'kits/motion-diagrams-2d/index',
+  'kits/kinetic-typography/index',
+  'kits/data-storytelling/index',
+  'kits/product-frames/index',
   'kits/cinema/index',
 ] as const;
 
@@ -588,6 +594,14 @@ async function main(): Promise<void> {
     logStep('4/5 • Path B: make-pictures init inside bare Remotion project');
     const bareRemotionDir = path.join(tmpRoot, 'bare-remotion');
     fs.mkdirSync(path.join(bareRemotionDir, 'src'), { recursive: true });
+    const workspaceVer = (
+      JSON.parse(
+        fs.readFileSync(
+          path.join(MONOREPO_ROOT, 'packages', 'remotion', 'package.json'),
+          'utf8'
+        )
+      ) as { version: string }
+    ).version;
     fs.writeFileSync(
       path.join(bareRemotionDir, 'package.json'),
       JSON.stringify(
@@ -604,8 +618,8 @@ async function main(): Promise<void> {
             '@remotion/bundler': '^4.0.545',
             '@remotion/renderer': '^4.0.545',
             '@remotion/media-utils': '^4.0.545',
-            '@make-pictures/remotion': '^3.2.0',
-            '@make-pictures/cli': '^3.2.0',
+            '@make-pictures/remotion': `^${workspaceVer}`,
+            '@make-pictures/cli': `^${workspaceVer}`,
             zod: '^3.24.2',
           },
         },

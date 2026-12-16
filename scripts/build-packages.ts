@@ -32,7 +32,6 @@ const KNOWN_KIT_SUBPATHS = [
   'kinetic-typography',
   'data-storytelling',
   'product-frames',
-  'vfx',
   'paper-diorama-3d',
   'isometric-3d',
   'tactile-3d',

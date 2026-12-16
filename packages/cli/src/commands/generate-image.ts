@@ -182,29 +182,9 @@ export async function runGenerateImageCommand(
 
   const apiKey = resolveConfiguredGeminiApiKey(rootDir);
   if (!apiKey && !mock) {
-    console.log(
-      'ℹ️  GEMINI_API_KEY is not configured in .env.local — skipping remote image generation.'
+    throw new Error(
+      `GEMINI_API_KEY is required for \`make-pictures image\` (${DEFAULT_GEMINI_IMAGE_MODEL}, Track 2 Cinema). Add GEMINI_API_KEY=... from https://aistudio.google.com/apikey to .env.local, or pass --mock for offline testing.`
     );
-    console.log(
-      `   To generate illustrations, layered SVGs (--svg), or native RGBA assets (--transparent) via Gemini Nano Banana 3 (${DEFAULT_GEMINI_IMAGE_MODEL}, Paid Tier):`
-    );
-    console.log('   1. Add GEMINI_API_KEY=... to .env.local');
-    console.log(
-      `   2. Re-run: npx make-pictures image "${options.prompt}" --out=${options.outPath}${
-        svg ? ' --svg' : transparent ? ' --transparent' : ''
-      }`
-    );
-    console.log(
-      '   (Tip: pass --mock to generate a deterministic offline placeholder without an API key.)'
-    );
-    return {
-      generated: false,
-      finalPrompt,
-      model,
-      transparent,
-      svg,
-      mock: false,
-    };
   }
 
   const resolvedOut = path.resolve(rootDir, options.outPath);

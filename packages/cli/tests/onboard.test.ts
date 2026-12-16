@@ -300,9 +300,29 @@ test('human interactive terminal creates .env.local template cleanly when eleven
 test('agent environment (ANTIGRAVITY_AGENT or non-TTY or --json) preserves deterministic single-line JSON protocol', async () => {
   const { rootDir, cleanup } = createTempStudioWorkspace();
   try {
+    // Without a chosen track yet, init asks the user to pick Track 1 (Motion) vs Track 2 (Cinema)
+    const choiceOut = createMemoryStdout(true);
+    await runOnboardCommand({
+      cwd: rootDir,
+      deps: {
+        stdout: choiceOut.stream,
+        env: { ANTIGRAVITY_AGENT: '1' },
+        checkFfmpeg: () => true,
+      },
+    });
+    const parsedChoice = JSON.parse(choiceOut.getOutput().trim()) as {
+      next: string;
+      details?: { choices?: { motion?: string; cinema?: string } };
+    };
+    assert.equal(parsedChoice.next, 'ask_choice');
+    assert.match(parsedChoice.details?.choices?.motion ?? '', /--track=motion/);
+    assert.match(parsedChoice.details?.choices?.cinema ?? '', /--track=cinema/);
+
+    // Once track is selected (--track=motion), it persists to make-pictures.json and connects ElevenLabs
     const ptyAgentOut = createMemoryStdout(true);
     await runOnboardCommand({
       cwd: rootDir,
+      track: 'motion',
       deps: {
         stdout: ptyAgentOut.stream,
         env: { ANTIGRAVITY_AGENT: '1' },
@@ -314,7 +334,12 @@ test('agent environment (ANTIGRAVITY_AGENT or non-TTY or --json) preserves deter
       run?: string;
     };
     assert.equal(parsedAgent.next, 'run');
-    assert.equal(parsedAgent.run, 'npm run onboard -- connect');
+    assert.equal(parsedAgent.run, 'npm run onboard -- connect --track=motion');
+
+    const savedConfig = JSON.parse(
+      fs.readFileSync(path.join(rootDir, 'make-pictures.json'), 'utf8')
+    ) as { track?: string };
+    assert.equal(savedConfig.track, 'motion');
 
     const pipedOut = createMemoryStdout(false);
     await runOnboardCommand({
@@ -330,7 +355,7 @@ test('agent environment (ANTIGRAVITY_AGENT or non-TTY or --json) preserves deter
       run?: string;
     };
     assert.equal(parsedPiped.next, 'run');
-    assert.equal(parsedPiped.run, 'npm run onboard -- connect');
+    assert.equal(parsedPiped.run, 'npm run onboard -- connect --track=motion');
 
     const explicitJsonOut = createMemoryStdout(true);
     await runOnboardCommand({
@@ -347,7 +372,10 @@ test('agent environment (ANTIGRAVITY_AGENT or non-TTY or --json) preserves deter
       run?: string;
     };
     assert.equal(parsedExplicit.next, 'run');
-    assert.equal(parsedExplicit.run, 'npm run onboard -- connect --json');
+    assert.equal(
+      parsedExplicit.run,
+      'npm run onboard -- connect --track=motion --json'
+    );
   } finally {
     cleanup();
   }
@@ -560,13 +588,16 @@ test('runCli wires --human, --json, --lang, --mode, and --dir flags cleanly to o
     assert.match(captured, /not configured in \.env\.local yet/i);
 
     captured = '';
-    await runCli(['onboard', `--cwd=${rootDir}`, '--json']);
+    await runCli(['onboard', `--cwd=${rootDir}`, '--track=motion', '--json']);
     const parsedJson = JSON.parse(captured.trim()) as {
       next: string;
       run?: string;
     };
     assert.equal(parsedJson.next, 'run');
-    assert.equal(parsedJson.run, 'npm run onboard -- connect --json');
+    assert.equal(
+      parsedJson.run,
+      'npm run onboard -- connect --track=motion --json'
+    );
   } finally {
     process.stdout.write = origWrite;
     cleanup();

@@ -47,7 +47,7 @@ test('IsometricDialogueDemo audio.json uses eleven_v4 Text-to-Dialogue (6 turns)
 
   assert.equal(manifest.score?.mode, 'composition-plan');
   assert.equal(manifest.score?.sections?.length, 3);
-  assert.equal(manifest.score?.durationSeconds, 22);
+  assert.equal(manifest.score?.durationSeconds, 28);
   assert.equal(manifest.score?.forceInstrumental, true);
   assert.equal(manifest.sfx?.length, 5);
 

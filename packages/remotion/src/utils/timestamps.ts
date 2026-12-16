@@ -28,6 +28,9 @@ export function getWordTriggerFrame(
   const needle = targetWord
     .replace(/^[.,!?;:"'()[\]{}—–-]+|[.,!?;:"'()[\]{}—–-]+$/g, '')
     .toLowerCase();
+  if (!needle) {
+    return fallbackFrame;
+  }
 
   const exactMatch = voiceover.words.find((w) => w.normalizedWord === needle);
   if (exactMatch) {

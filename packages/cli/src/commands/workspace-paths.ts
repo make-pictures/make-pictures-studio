@@ -15,6 +15,8 @@ export interface WorkspaceContext {
   isEngineMonorepo: boolean;
 }
 
+export type ProductionTrack = 'motion' | 'cinema';
+
 export interface MakePicturesConfig {
   entryPoint: string;
   publicDir: string;
@@ -22,6 +24,7 @@ export interface MakePicturesConfig {
   stylesDir: string;
   lang: 'pl' | 'en';
   fps: number;
+  track?: ProductionTrack;
 }
 
 export const DEFAULT_MAKE_PICTURES_CONFIG: MakePicturesConfig = {
@@ -127,6 +130,16 @@ export function loadMakePicturesConfig(
     fps = Math.round(obj.fps);
   }
 
+  let track: ProductionTrack | undefined;
+  if (obj.track !== undefined) {
+    if (obj.track !== 'motion' && obj.track !== 'cinema') {
+      throw new Error(
+        `Invalid "track" (${JSON.stringify(obj.track)}) in ${configPath}: expected "motion" or "cinema".`
+      );
+    }
+    track = obj.track;
+  }
+
   return {
     entryPoint: str('entryPoint', DEFAULT_MAKE_PICTURES_CONFIG.entryPoint),
     publicDir: str('publicDir', DEFAULT_MAKE_PICTURES_CONFIG.publicDir),
@@ -134,7 +147,43 @@ export function loadMakePicturesConfig(
     stylesDir: str('stylesDir', DEFAULT_MAKE_PICTURES_CONFIG.stylesDir),
     lang,
     fps,
+    ...(track ? { track } : {}),
   };
+}
+
+/**
+ * Persists the chosen production track (`"motion"` or `"cinema"`) into `make-pictures.json`
+ * while preserving all existing fields.
+ */
+export function saveMakePicturesTrack(
+  studioDir: string,
+  track: ProductionTrack,
+  fallbackLang: 'pl' | 'en' = 'en'
+): string {
+  const configPath = path.join(studioDir, 'make-pictures.json');
+  let existing: Record<string, unknown> = {};
+  if (fs.existsSync(configPath)) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    } catch (err) {
+      throw new Error(
+        `Invalid JSON in ${configPath}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error(
+        `Invalid make-pictures.json at ${configPath}: expected a JSON object.`
+      );
+    }
+    existing = parsed as Record<string, unknown>;
+  } else {
+    existing = { ...DEFAULT_MAKE_PICTURES_CONFIG, lang: fallbackLang };
+  }
+  const next = { ...existing, track };
+  fs.mkdirSync(studioDir, { recursive: true });
+  fs.writeFileSync(configPath, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  return configPath;
 }
 
 /**
@@ -161,22 +210,26 @@ export function resolveRemotionEntryPoint(params: {
     return resolvedExplicit;
   }
 
-  const config = loadMakePicturesConfig(studioDir);
-  const rootConfig =
-    path.resolve(studioDir) !== path.resolve(rootDir)
-      ? loadMakePicturesConfig(rootDir)
-      : config;
+  const config = loadMakePicturesConfig(studioDir, rootDir);
+  const isIsolatedSubdir = path.resolve(studioDir) !== path.resolve(rootDir);
 
-  const candidates = [
-    path.resolve(studioDir, config.entryPoint),
-    path.join(studioDir, 'src', 'index.ts'),
-    path.join(studioDir, 'src', 'index.tsx'),
-    path.join(studioDir, 'index.ts'),
-    path.join(studioDir, 'index.tsx'),
-    path.resolve(rootDir, rootConfig.entryPoint),
-    path.join(rootDir, 'src', 'index.ts'),
-    path.join(rootDir, 'src', 'index.tsx'),
-  ];
+  const candidates = isIsolatedSubdir
+    ? [
+        path.resolve(studioDir, config.entryPoint),
+        path.join(studioDir, 'src', 'index.ts'),
+        path.join(studioDir, 'src', 'index.tsx'),
+        path.join(studioDir, 'index.ts'),
+        path.join(studioDir, 'index.tsx'),
+      ]
+    : [
+        path.resolve(studioDir, config.entryPoint),
+        path.join(studioDir, 'src', 'index.ts'),
+        path.join(studioDir, 'src', 'index.tsx'),
+        path.join(studioDir, 'index.ts'),
+        path.join(studioDir, 'index.tsx'),
+        path.join(rootDir, 'src', 'index.ts'),
+        path.join(rootDir, 'src', 'index.tsx'),
+      ];
 
   const seen = new Set<string>();
   for (const candidate of candidates) {
@@ -294,40 +347,45 @@ function copyDirRecursive(srcDir: string, destDir: string): void {
   }
 }
 
-export const FALLBACK_AGENTS_MD = `# AGENTS.md — make.pictures v3 Toolkit Rules
+export const FALLBACK_AGENTS_MD = `# AGENTS.md — make.pictures Two-Track Studio Rules
 
-Production & Audio/QA Toolkit for **Remotion 4 + AI Agents**.
+Two clear production tracks for **Remotion 4 + AI Agents** — always guide the user step by step with visible checkpoints:
+
+1. **Track 1 — Motion** (*Code-generated 2D / 2.5D / 3D + ElevenLabs*): requires **only \`ELEVENLABS_API_KEY\`** (or \`--mock\` offline).
+2. **Track 2 — Cinema** (*Gemini Nano Banana 3 + Gemini Omni 1.2 + ElevenLabs, plus optional 60 FPS Remotion overlays & 2K normal-map relighting*): requires **\`ELEVENLABS_API_KEY\` + \`GEMINI_API_KEY\`** (Google AI Studio).
 
 ## Tandem Skills
 - Load official Remotion API rules from \`remotion-dev/skills\` (\`npx remotion skills add\`).
 - Load make.pictures production rules from \`.agents/skills/\` (or \`.claude/skills/\`):
-  1. \`make-pictures-director\` — workflow, pacing (\`>= 4.5s\`), breathing room, \`ContinuousSceneFlow\`, \`qa\`, \`render\`
-  2. \`art-direction-and-styles\` — \`DimensionalSpace ('2d' | '2.5d' | '3d') × 10 BUILT_IN_STYLES\`, \`StyleLab\`, \`>= 18px\` typography, \`image\`/\`cutout\`/\`assets\`
-  3. \`sound-and-music-design\` — ElevenLabs \`eleven_v4\`, \`dialogueInputs\`, native voices, PL/EN phonetics, \`SmartMusicBed\`, \`-14 LUFS\`
-  4. \`kits-2d\` — \`editorial-collage\`, \`vector-scene-2d\`, \`motion-diagrams-2d\`, \`kinetic-typography\`, \`data-storytelling\`, \`product-frames\`
-  5. \`kits-3d-and-kinematics\` — \`paper-diorama-3d\`, \`isometric-3d\`, \`tactile-3d\`, Disney kinematics, Shot DSL, OBB SAT 0-collision audit
-  6. \`cinema-storyboard-omni\` — \`make-pictures cinema\` (Cast/Set Bibles + optical crops, NB2.1 keyframes, Omni 1.2 video, Stabilizer v4, A2 \`-14 LUFS\`, \`kits/cinema\`)
+  1. \`make-pictures-director\` — Two-Track router (Motion vs Cinema), guided step-by-step gates, pacing (\`>= 4.5s\`), \`qa\`, \`render\`
+  2. \`art-direction-and-styles\` — Motion styles (\`2D/2.5D/3D × 10 styles\`, \`StyleLab\`, \`>= 18px\`) vs Cinema visual tools (\`image\`, \`assets maps\`, 3-proposal gate, 1:1 PIL blueprints)
+  3. \`sound-and-music-design\` — ElevenLabs \`eleven_v4\`, \`dialogueInputs\`, native voices, PL/EN phonetics, respectful copy, silence on audio demos, \`-14 LUFS\`
+  4. \`kits-2d\` — Track 1 (Motion) 2D kits (\`editorial-collage\`, \`vector-scene-2d\`, \`motion-diagrams-2d\`, \`kinetic-typography\`, \`data-storytelling\`, \`product-frames\`)
+  5. \`kits-3d-and-kinematics\` — Track 1 (Motion) 2.5D/3D kits (\`paper-diorama-3d\`, \`isometric-3d\`, \`tactile-3d\`), Disney kinematics, OBB SAT 0-collision audit
+  6. \`cinema-storyboard-omni\` — Track 2 (Cinema): 3-proposal style gate, 1:1 blueprints, 3-camera 35° studio, Nano Banana 3 + Omni 1.2 (\`SPEAKER LOCK\`, zero \`fal.ai\`), Stabilizer v4 (polygonal lock + occlusion protection, pure \`24p\`), two-point lip-sync + \`cinema lipsync\` mouth audit, 2K normal-map relighting (\`<NormalLitPlate />\`)
 
 ## Core Invariants
-1. Preview and edit compositions in native \`npx remotion studio\` (\`src/Root.tsx\` with standard \`<Composition schema={...} defaultProps={...} />\`).
-2. Keep Frame \`0\` 100% uniform \`bgCanvas\` (entrance springs start at \`frame - 2\`). Always use \`<Img>\` from \`'remotion'\`.
-3. Import runtime primitives from \`@make-pictures/remotion\` and kits from \`@make-pictures/remotion/kits/<kit>\` (\`DirectorCamera3D\` from \`@make-pictures/remotion/camera\`).
-4. Never print \`.env.local\` or ask for \`ELEVENLABS_API_KEY\` in chat. Use \`npx make-pictures audio <slug>\` (or \`--mock\` offline).
-5. Run \`npx make-pictures qa <CompositionId>\` and \`npm run typecheck\` before \`npx make-pictures render <CompositionId>\`.
+1. Always tell the user where we are in the workflow, what comes next, and wait for explicit approval at visual/editorial gates before spending API credits.
+2. Preview and edit compositions in native \`npx remotion studio\` (\`src/Root.tsx\` with standard \`<Composition schema={...} defaultProps={...} />\`).
+3. Respect the viewer: never use patronizing hooks or *"put on headphones"*; explain concepts clearly for non-experts (*Show, Don't Tell*), and verify scientific & anatomical accuracy before final render.
+4. Keep Frame \`0\` 100% uniform \`bgCanvas\` (entrance springs start at \`frame - 2\`). Always use \`<Img>\` from \`'remotion'\`.
+5. Never print \`.env.local\` or ask for \`ELEVENLABS_API_KEY\` / \`GEMINI_API_KEY\` in chat. Use \`npx make-pictures doctor\` or \`npx make-pictures onboard check\`.
+6. Run \`npx make-pictures qa <CompositionId>\` and \`npm run typecheck\` before \`npx make-pictures render <CompositionId>\`.
 `;
 
-export const FALLBACK_CLAUDE_MD = `# CLAUDE.md — Claude Code Instructions for make.pictures v3
+export const FALLBACK_CLAUDE_MD = `# CLAUDE.md — Claude Code Instructions for make.pictures
 
 Read \`AGENTS.md\` and load skills progressively from \`.claude/skills/\` alongside official \`remotion-dev/skills\`.
 
+## Two Clear Tracks
+- **Track 1 — Motion** (\`ELEVENLABS_API_KEY\` only): \`npx make-pictures new <slug> --space=2d|2.5d|3d\` → \`audio\` → \`npx remotion studio\` → \`qa\` → \`render\`
+- **Track 2 — Cinema** (\`ELEVENLABS_API_KEY\` + \`GEMINI_API_KEY\`): \`npx make-pictures cinema init <slug>\` → 3-proposal style gate → \`cast\` / \`set\` / \`keyframes\` → \`audio\` → \`render\` → \`lipsync\` → \`export-remotion\` → \`qa\` → \`render\`
+
 ## Key Commands
-- \`npx remotion studio\` (or \`npm run studio\`) — live 60 FPS preview & Props Inspector (includes \`StyleLab\`)
-- \`npx make-pictures new <slug> [--space=2d|2.5d|3d] [--kit=...] [--style=...] [--lang=pl|en]\` — scaffold \`src/videos/<slug>/\` and register in \`src/Root.tsx\`
-- \`npx make-pictures styles [--space=2d|2.5d|3d]\` / \`npx make-pictures style new <slug>\` — browse or create \`styles/*.style.json\`
-- \`npx make-pictures audio [slug] [--mock]\` — generate ElevenLabs TTS/Dialogue/Music/SFX into \`public/audio/<slug>/\` + \`generated/audio-manifest.ts\`
-- \`npx make-pictures cinema <init|cast|set|keyframes|render|audio|export-remotion> <slug>\` — AI Cinema Storyboard & Gemini Omni 1.2 pipeline
-- \`npx make-pictures qa <CompositionId>\` — Director QA Gate + Contact-Sheet PNG (\`out/qa-<CompositionId>.png\`)
-- \`npx make-pictures render <CompositionId>\` — 60 FPS render + \`-14 LUFS\` loudness mastering
+- \`npx make-pictures onboard [--track=motion|cinema] [--lang=pl|en]\` — guided setup & key connection
+- \`npx make-pictures doctor\` — verify readiness for both Motion and Cinema tracks
+- \`npx remotion studio\` (or \`npm run studio\`) — live 60 FPS preview & StyleLab
+- \`npx make-pictures qa <CompositionId>\` / \`npx make-pictures render <CompositionId>\` — Director QA gate & \`-14 LUFS\` export
 `;
 
 /**

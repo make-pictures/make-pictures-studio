@@ -103,14 +103,21 @@ const MOOD_PRESET_FILTERS: Record<
   },
 };
 
-export function computeMusicSpecHash(score: MusicScoreSpec): string {
+export function computeMusicSpecHash(
+  score: MusicScoreSpec,
+  effectiveDurationSec?: number
+): string {
   const canonical = JSON.stringify({
     id: score.id,
     mode: score.mode,
     prompt: score.prompt ?? '',
     moodPreset: score.moodPreset ?? 'ambient-tech',
     forceInstrumental: score.forceInstrumental ?? true,
-    durationSeconds: score.durationSeconds ?? null,
+    durationSeconds:
+      score.durationSeconds ??
+      (effectiveDurationSec !== undefined
+        ? Number(effectiveDurationSec.toFixed(2))
+        : null),
     sections: score.sections ?? null,
   });
   return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
@@ -157,7 +164,6 @@ export async function generateMusicScore(
   fs.mkdirSync(options.outputDir, { recursive: true });
 
   const moodPreset: MusicMoodPreset = score.moodPreset ?? 'ambient-tech';
-  const specHash = computeMusicSpecHash(score);
   const mp3Path = path.join(options.outputDir, `${safeScoreId}.mp3`);
   const jsonPath = path.join(options.outputDir, `${safeScoreId}.json`);
   const relPrefix = options.publicRelPrefix.replace(/^\/+|\/+$/g, '');
@@ -178,6 +184,7 @@ export async function generateMusicScore(
       16
     ).toFixed(2)
   );
+  const specHash = computeMusicSpecHash(score, targetDurationSec);
 
   // SHA-256 Cache Check
   if (!options.force && fs.existsSync(mp3Path) && fs.existsSync(jsonPath)) {

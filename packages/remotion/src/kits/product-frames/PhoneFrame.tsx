@@ -48,6 +48,10 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
   const { fps } = useVideoConfig();
   const studioStyle = useStudioStyle();
 
+  if (frame <= 0) {
+    return null;
+  }
+
   const enter = spring({
     frame: frame - Math.max(2, enterFrame),
     fps,

@@ -17,12 +17,7 @@ test('Built-in showcase demos maintain unclipped framing defaults and native Rem
   const rootSrc = fs.readFileSync(path.join(repoRoot, 'src/Root.tsx'), 'utf8');
   for (const id of [
     'StyleLab',
-    'StarterStory',
-    'StarterStoryVertical',
-    'ProductPromo',
-    'PaperDioramaDemo',
     'IsometricDialogueDemo',
-    'Tactile3DShowcase',
     'ClockmakersLantern',
   ]) {
     assert.match(

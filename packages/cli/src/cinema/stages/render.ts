@@ -196,6 +196,7 @@ export async function runCinemaRenderStage(
         resolution: project.videoResolution,
         model: project.videoModel,
         mock,
+        fetchImpl: opts.fetchImpl,
       });
       writeCacheEntry(rawMp4, omniKey, {
         stage: 'omni',
@@ -227,9 +228,15 @@ export async function runCinemaRenderStage(
       ? (shot.stabilize?.deboil ?? 'mild')
       : 'off';
     const stabLockRois = shot.stabilize?.lockRois ?? [];
+    const stabLockPolygons = shot.stabilize?.lockPolygons ?? [];
     const stabLockRoiSource = shot.stabilize?.lockRoiSource
       ? resolveAssetRefPath(shot.stabilize.lockRoiSource, refBaseDirs)
       : undefined;
+    if (stabLockRoiSource && !dryRun && !fs.existsSync(stabLockRoiSource)) {
+      throw new Error(
+        `Missing stabilize.lockRoiSource image for shot "${shot.shotId}": ${stabLockRoiSource}`
+      );
+    }
     const stabLockRoiSourceSha =
       stabLockRoiSource && fs.existsSync(stabLockRoiSource)
         ? sha256File(stabLockRoiSource)
@@ -251,6 +258,7 @@ export async function runCinemaRenderStage(
         stage: 'stab-clean-bg',
         shotId: shot.shotId,
         startSha,
+        keyframeSize: project.keyframeSize,
         model: project.keyframeModel,
         mock,
       });
@@ -296,6 +304,7 @@ export async function runCinemaRenderStage(
       mcDeboil: stabMcDeboil,
       deboil: stabDeboil,
       lockRois: stabLockRois,
+      ...(stabLockPolygons.length > 0 ? { lockPolygons: stabLockPolygons } : {}),
       lockRoiSourceSha: stabLockRoiSourceSha,
       ...(stabSharedBgSha ? { sharedBgSha: stabSharedBgSha } : {}),
     });
@@ -313,6 +322,7 @@ export async function runCinemaRenderStage(
         mcDeboil: stabMcDeboil,
         deboil: stabDeboil,
         lockRois: stabLockRois,
+        lockPolygons: stabLockPolygons,
         lockRoiSource: stabLockRoiSource,
         sharedBg: stabSharedBg,
       });

@@ -155,8 +155,12 @@ const beatPulse = useMusicBeatPulse(scoreSrc, { lowBinCount: 4, smoothingFrames:
 
 ---
 
-## 5. Mandatory `.mp3` & Final `-14 LUFS` `.mp4` Audition Gate
+- **Voiceover Copy, Respectful Tone & Solo Acoustic Demos (CRITICAL):**
+  - Never treat the viewer as uninformed: **ban patronizing hooks** (*„każdy fortepian kłamie”*), **ban *"put on headphones"* / *„załóż słuchawki”* prompts**, and **ban stiff theatrical metaphors** (*„nie obrażaj pięciolinii”*, *„zostawić za drzwiami”*).
+  - **Warm Opening Invitation:** Never start a video abruptly with a raw acoustic or scientific sound experiment; open with a brief, natural invitation (*„Posłuchaj tych trzech dźwięków”*).
+  - **Solo Acoustic / Instrument Demos — Strict Silence & Clean Music Fades:** Whenever an instrument, musical interval, or sound phenomenon plays for the viewer to hear, enforce **strict zero speech overlap** and **music bed `0.00`** (fade music smoothly over `~1.2 s`, leave `~0.3 s` quiet breath before the demo, and `~2.4 s` dissipation/breath after before speech resumes).
+- **Mandatory `.mp3` & Final `-14 LUFS` `.mp4` Audition Gate:**
 
 1. Generate & lint: `npx make-pictures audio <slug>` (or `--mock` offline).
 2. Listen to generated `public/audio/<slug>/*.mp3` files via `read_file` and compute scene durations with `computeSceneTimingFromVoiceover` (`~42f` pre-speech, `~96f` post-speech, `+144f` outro).
-3. Render via `npx make-pictures render <CompositionId>` (runs EBU R128 `ffmpeg loudnorm=I=-14:TP=-1.5:LRA=11` mastering automatically) and **audition the final `.mp4` mix** to verify ducking, SFX balance, Polish `"api"` vs `"u-es-be"` diction, and clean outro tails.
+3. Render via `npx make-pictures render <CompositionId>` (runs EBU R128 `ffmpeg loudnorm=I=-14:TP=-1.5:LRA=11` mastering automatically) and **audition the final `.mp4` mix** to verify ducking, zero voice/demo overlap, SFX balance, Polish `"api"` vs `"u-es-be"` diction, and clean outro tails.

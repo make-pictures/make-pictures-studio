@@ -63,6 +63,7 @@ test('[P0 #4] onboard never deletes user .env.local secrets and enforces 0o600 o
     let outBuf = '';
     await runOnboardCommand({
       cwd: tmpDir,
+      track: 'motion',
       json: true,
       deps: {
         stdout: { isTTY: false, write: (c) => ((outBuf += String(c)), true) },
@@ -104,12 +105,8 @@ test('[P0 #5 + P1 #4] detectCompositionUsesThree and resolveCompositionSourceFro
   const entryPoint = path.join(MONOREPO_ROOT, 'src', 'index.ts');
   const rootFile = path.join(MONOREPO_ROOT, 'src', 'Root.tsx');
 
-  // All 3 flagship 3D demos MUST detect Three.js === true
-  for (const id3d of [
-    'PaperDioramaDemo',
-    'IsometricDialogueDemo',
-    'Tactile3DShowcase',
-  ]) {
+  // Flagship 3D Motion demo MUST detect Three.js === true
+  for (const id3d of ['IsometricDialogueDemo']) {
     assert.equal(
       detectCompositionUsesThree(MONOREPO_ROOT, entryPoint, id3d),
       true,
@@ -124,13 +121,8 @@ test('[P0 #5 + P1 #4] detectCompositionUsesThree and resolveCompositionSourceFro
     assert.notEqual(path.basename(resolved), 'index.ts');
   }
 
-  // All 2D demos + StyleLab MUST detect Three.js === false
-  for (const id2d of [
-    'StarterStory',
-    'StarterStoryVertical',
-    'ProductPromo',
-    'StyleLab',
-  ]) {
+  // Flagship Cinema demo + StyleLab MUST detect Three.js === false
+  for (const id2d of ['ClockmakersLantern', 'StyleLab']) {
     assert.equal(
       detectCompositionUsesThree(MONOREPO_ROOT, entryPoint, id2d),
       false,
